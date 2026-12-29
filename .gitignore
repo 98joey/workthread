@@ -1,0 +1,14 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+*.log
+node_modules/
+dist/
+# Local sessions, private evidence and client settings
+.local/
+.relay/
+.codex/
+.claude/
+.agents/
+.mcp.json

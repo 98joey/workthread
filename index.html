@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>接续 · 个人研发工作台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 26% 100%,#fcdfdb,transparent 45%),radial-gradient(ellipse at 100% 90%,#91d7f3,transparent 57%),linear-gradient(145deg,#bdd5f7,#9fabea 48%,#5769ce);color:#1d1e24;font:15px/1.52 system-ui,"PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
+body:before,body:after{content:'';position:fixed;pointer-events:none;width:130vw;height:90vh;inset:16vh 0 auto -25vw;background:linear-gradient(185deg,#e0f0ffa8,#8da6ff22 40%,transparent);border-radius:70% 10% 0 0;transform:rotate(-15deg);z-index:-1}body:after{inset:55vh auto auto -14vw;transform:rotate(14deg);background:linear-gradient(146deg,#fff9,#d2ccff44 53%,transparent)}
+button,textarea,select{font:inherit;color:inherit}button,select{cursor:pointer;border:0;background:none;border-radius:9px}button{padding:7px 12px;font-weight:500}button:hover{background:#74748014}button:active{transform:scale(.975)}button:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #007aff77}svg{width:18px;height:18px;vertical-align:-4px;flex:none}small,.meta{color:#656771;font-size:13px}button,select,.row{transition:background .13s,transform .12s}header{height:35px;display:flex;align-items:center;gap:17px;padding:0 22px;font-size:13px;background:#ffffff4d;backdrop-filter:blur(28px);color:#152039}header b{letter-spacing:.03em}header button{font-size:13px;padding:4px 10px}header span{opacity:.82}header label{margin-left:auto;display:flex;align-items:center;gap:5px}header select{font-size:13px;font-weight:550;padding:2px 6px;background:#ffffff4f}
+main{width:min(1030px,94vw);margin:clamp(32px,8vh,112px) auto 0;background:#ffffffad;backdrop-filter:blur(48px) saturate(1.5);border-radius:25px;border:1px solid #ffffff99;display:grid;grid-template-columns:30% 70%;box-shadow:0 28px 70px #22296138,0 6px 16px #24214716,0 0 0 .8px #38496830;min-height:min(655px,79vh)}
+aside{display:flex;flex-direction:column;padding:0 12px 14px}.lights{display:flex;gap:8px;padding:23px 10px 26px}.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57;box-shadow:inset 0 0 0 1px #0001}.lights i:nth-child(2){background:#ffbd2e}.lights i:last-child{background:#28c840}
+h1,h2,h3,p{margin:0}h1{padding:0 11px 14px;font-size:26px;letter-spacing:-.035em}h1 span{color:#626978;font-weight:450;font-size:18px;margin-left:8px}#items{display:grid;gap:3px}.row{text-align:left;display:flex;padding:13px 11px;gap:10px;align-items:flex-start;border-radius:14px;width:100%}.row div{min-width:0}.row strong,.row small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row strong{font-weight:590}.row small{margin-top:3px;color:#5d6271}.row svg{margin-top:3px;color:#3462ac}.row[aria-pressed=true]{background:#096aed;color:white}.row[aria-pressed=true] small,.row[aria-pressed=true] svg{color:#ffffffe3}
+aside>small{margin:24px 12px 6px;font-weight:550}#health{margin:auto 0 0;display:flex;align-items:center;gap:7px;text-align:left;color:#555d70;font-size:13px}#health span{flex:1}
+section{background:#fefeff;border-radius:22px;box-shadow:0 0 1px #293d5b32;min-width:0;display:flex;flex-direction:column}nav,.line,footer{display:flex;align-items:center;gap:10px}nav{padding:13px 20px 0 28px;font-size:13px;color:#646874;min-height:48px}nav button{margin-left:auto;background:#f3f4f7;color:#303442;padding:6px 11px;border-radius:20px}#content{padding:22px clamp(22px,3.2vw,44px) 28px}h2{font-size:clamp(23px,2.2vw,30px);line-height:1.32;letter-spacing:-.035em;font-weight:650;text-wrap:balance}.from{font-size:14px;margin:10px 0 25px;color:#6e707c}.lead{font-size:16px;font-weight:550;line-height:1.55}.facts{margin:14px 0 24px;padding:3px 16px;background:#f5f6f9;border-radius:16px}.line{padding:10px 0;font-size:14px}.line+.line{border-top:1px solid #72758925}.line span{flex:1}.line svg{color:#12835b}.line.warn svg{color:#ad6309}.warn b{color:#935109}.line b{font-weight:500;text-align:right}h3{font-weight:600;font-size:15px}.draft{border-radius:15px;background:#fff;border:1px solid #ddddE4;padding:12px 14px;margin:8px 0 9px;box-shadow:0 2px 5px #00000006}.draft textarea{resize:vertical;border:0;padding:0;width:100%;min-height:75px;background:transparent;line-height:1.65}.draft:focus-within{box-shadow:0 0 0 3px #007aff2e;border-color:#007aff}.draft textarea:focus{outline:0}footer{justify-content:space-between;font-size:13px;color:#6a6d78;flex-wrap:wrap}footer small{max-width:65%}.primary{background:#086ceb;color:white;font-size:14px;padding:8px 18px;border-radius:20px}.primary:hover{background:#005cda}
+.foot{margin-top:auto;padding:12px 22px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e3e5eb;font-size:13px}.link{color:#0066ce}.foot span{color:#73757f;text-align:right}.hint{text-align:center;font-size:13px;color:#263448;padding:17px 10px 22px}kbd{font:inherit;font-size:12px;padding:2px 6px;border:1px solid #6577a52e;border-radius:5px;background:#ffffff63}dialog{border:1px solid #fff;box-shadow:0 28px 100px #1c274d40,0 0 0 1px #0001;background:#fffffff5;color:inherit;border-radius:22px;width:min(490px,93vw);padding:25px;animation:pop .2s ease-out}dialog::backdrop{background:#101d3738}dialog h2{font-size:21px}dialog p{margin:12px 0}dialog textarea{width:100%;background:#f1f3f7;border:0;border-radius:12px;padding:14px;resize:vertical;min-height:223px;font-size:14px}dialog select{padding:6px;background:#f0f1f6}dialog footer{margin-top:14px}#notice{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#232831ed;color:white;font-size:14px;box-shadow:0 5px 18px #0002;padding:10px 18px;border-radius:20px;max-width:95vw;width:max-content}#notice:empty{display:none}@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.985)}}
+@media(max-width:760px){main{grid-template-columns:1fr;margin-top:18px}aside{padding:12px}.lights,.hint{display:none}header span{font-size:0}header span:after{font-size:11px;content:"模拟"}header{padding:0 12px;gap:6px}header label{font-size:12px}h1{font-size:20px;padding-bottom:6px}.row{padding:7px 10px}.row small{display:none}.row strong{font-size:14px}aside>small{margin:5px 12px}#health{padding:6px 10px 0}#content{padding:14px 17px}nav{padding:10px 15px 0}.line{font-size:13px}footer small{max-width:55%}.foot{padding:10px}.foot span{max-width:54%}main{margin-bottom:20px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;transform:none!important}#notice{left:10px}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){header,main,dialog{background:#eef1fa;backdrop-filter:none}small,.meta{color:#363c49}}
+#quick{background:#ffffff87}dialog .facts{margin-bottom:12px}
+@media(max-width:540px){header span{display:none}header button{padding:4px 6px}header label{font-size:0;gap:0}header b:after{content:' · 演示';font-size:11px;color:#364562}}
+main{width:min(1060px,95vw);grid-template-columns:29% 71%;min-height:680px;margin-top:clamp(18px,4vh,56px)}.lights{padding-bottom:18px}.search{display:flex;align-items:center;gap:6px;background:#818aa81a;border-radius:10px;padding:7px 10px;margin:0 6px 4px;color:#64677a}.search:focus-within{box-shadow:0 0 0 3px #007aff47}.search input{border:0;outline:0;min-width:0;background:none;font:inherit;width:100%;font-size:14px}#items h3{font-size:13px;color:#5a6071;margin:18px 11px 4px}#items h3 span{float:right;font-weight:450}.row{padding:10px 11px;border-radius:12px}.row div{flex:1}.row svg{margin-top:2px}.row small{font-size:12px}#health{margin-top:auto}#items>p{padding:30px 12px;font-size:14px;color:#535b67}
+nav{padding:16px 30px 0;gap:6px}nav button{white-space:nowrap}nav .back{margin:0;background:none;padding-left:0;color:#0867c9}nav #trail{flex:1}nav #trail button{text-overflow:ellipsis;overflow:hidden;max-width:100%}
+#content{padding:16px 34px 24px}.title{display:flex;align-items:center;gap:16px;margin-bottom:18px}.when{width:56px;flex:none;height:59px;border-radius:14px;box-shadow:0 1px 5px #22345316,0 0 0 1px #0001;display:grid;align-content:center;justify-items:center;background:white}.when b{color:#d8372e;font-size:12px;line-height:16px}.when strong{font-size:25px;font-weight:500;line-height:29px}.title small{display:block;margin-top:4px;font-size:14px}.title h2{font-size:26px}.focus{background:#f4f6fb;border-radius:14px;padding:13px 16px;display:flex;align-items:flex-start;gap:10px}.focus svg{color:#b36006;margin-top:3px}.focus span{font-weight:560;font-size:15px}.focus small{display:block;margin-top:3px;font-weight:400;line-height:1.55}
+.scopes{display:flex;justify-content:space-between;align-items:center;margin:22px 0 10px;gap:8px}.scopes h3{font-size:18px}.scopes div{border-radius:9px;padding:2px;background:#eeeef2;display:flex}.scopes button{font-size:13px;padding:4px 13px;border-radius:7px}.scopes button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #0002}
+.group{display:flex;align-items:center;gap:7px;color:#5b6272;font-weight:540;font-size:13px;margin:16px 0 3px}.group svg{width:16px}.group:after{content:'';height:1px;flex:1;background:#e8e8ed;margin-left:4px}.entry{display:grid;grid-template-columns:52px minmax(0,1fr) 64px 78px;gap:10px;align-items:center;padding:10px 0}.entry+.entry{border-top:1px solid #eeeef4}.entry time{font-size:14px;font-variant-numeric:tabular-nums;color:#606674}.entry strong{font-size:15px;font-weight:560;display:block;overflow-wrap:anywhere}.entry small{display:block;font-size:12px;overflow-wrap:anywhere}.entry button{padding:1px 0;text-align:left;font-size:12px;color:#1165c0}.entry button:hover{background:none;text-decoration:underline}.owner,.state{font-size:13px;text-align:right;white-space:nowrap}.owner.me{color:#005ec9;font-weight:550}.state{color:#626672}.state.block{color:#a55400}.state.good{color:#137855}.empty{color:#656875;font-size:14px;margin:10px 0}.foot{padding:11px 23px}.foot button:disabled{cursor:default;color:#656771}.msgs{font-size:13px;padding:4px 8px;color:#0066ce}#sheet .note{white-space:pre-wrap;font:inherit;line-height:1.7;font-size:14px;overflow-wrap:anywhere}
+@media(max-width:760px){main{grid-template-columns:1fr;min-height:0;margin-top:14px}.search{margin:0}.lights{display:none}#items{gap:3px;grid-template-columns:1fr 1fr}#items h3,#items p{grid-column:1/-1}#items h3{margin:8px 7px 1px}.row{min-width:0;gap:5px;padding:7px}.row strong{font-size:13px}.row svg{width:15px}.row small{display:none}.scopes button{padding:4px 8px;font-size:12px}.scopes h3{font-size:16px}#content{padding:13px 16px 18px}.title h2{font-size:21px}.title small{font-size:12px}.title{gap:11px}.entry{grid-template-columns:40px minmax(0,1fr) 37px 64px;gap:5px}.entry time,.state,.owner{font-size:12px}.entry strong{font-size:14px}nav{padding:10px 15px 0}nav #trail{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.foot{padding:10px 13px}.foot span{font-size:12px}section{scroll-margin-top:6px}#health{padding:8px 7px 0}}
+@media(min-width:761px){
+.entry{padding:9px 0}.entry small{display:inline}.entry button{margin-left:10px}.entry button:before{content:"·";margin-right:10px;color:#88909c}
+.scopes{margin:17px 0 7px}.group{margin:12px 0 2px}#content{padding-bottom:12px}
+main{margin-top:clamp(10px,calc(10vh - 65px),48px)}
+}
+main{grid-template-columns:28% 72%}#core{margin:12px 2px 2px;padding-bottom:11px;border-bottom:1px solid #18274c1c;display:grid;gap:2px}#core button{display:flex;gap:10px;align-items:center;padding:6px 11px;font-weight:550}#core button small{margin-left:auto}#core svg{color:#0867da}#core button[aria-pressed=true]{background:#086bed;color:#fff}#core button[aria-pressed=true] *{color:inherit}
+#items{gap:0}#items h3{margin:11px 12px 3px}.row{padding:7px 10px}.row small{font-size:11px;margin-top:1px}.row strong{font-size:14px}.lights{padding:18px 11px 15px}#health{padding:9px 10px 3px}.mail{display:block;text-align:left;width:100%;padding:11px 7px;border-top:1px solid #9090a226;border-radius:4px}.mail strong{display:block;font-weight:530;margin-top:3px}.proof{padding:14px 16px;background:#f4f6fa;border-radius:14px}.proof b{font-size:13px;font-weight:570;color:#385272}.proof p{margin:2px 0 13px;font-size:14px;overflow-wrap:anywhere}.proof p:last-child{margin:0}#context{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;margin:10px 0 0}#context:empty{display:none}#context button{padding:4px 6px}.attention{background:#fff3e0;color:#975006}.old{font-size:13px;padding:4px 10px}.facts{margin-bottom:10px}#content h3{margin-top:16px}.scopes h3{margin-top:0!important}#sheet{max-height:90vh;overflow:auto}#sheet footer{position:sticky;bottom:-25px;background:#fff;padding:10px 0}#content .from{color:#50525d;margin:8px 0 19px}#items .row[aria-pressed=true]{background:#d1e4ff;color:#134a97}#items .row[aria-pressed=true] small,#items .row[aria-pressed=true] svg{color:#315986}.entry .whoBtn{font-size:13px;color:#965610}.entry .whoBtn:before{display:none}#hintLine{font-size:13px;color:#5d6373;margin-bottom:10px}
+@media(max-width:760px){#core{grid-template-columns:repeat(5,1fr);margin:6px 0;padding-bottom:4px}#core button{flex-direction:column;gap:1px;font-size:13px;padding:6px 1px}#core button small{display:none}#items h3{margin:3px 8px}.row{padding:4px 7px}#health{padding-top:4px}#context{gap:4px}#sheet footer{bottom:-25px}.foot span{max-width:51%}}
+#signal:not(:empty){margin:8px 4px 0}#signal button{background:#fff;color:#0758b6;font-size:13px;width:100%;text-align:left;box-shadow:0 1px 4px #11224412}#signal button:hover{background:#f5f9ff}#incoming:disabled{cursor:default}header{flex-wrap:wrap;height:auto;min-height:35px}#core button .new{color:#0857bc}
+@media(max-width:540px){header{gap:2px}header button{font-size:12px}header select{max-width:80px}}
+</style>
+<header><b>接续</b><span>交互原型 · 模拟数据</span><button id="quick">快速查看</button><button id="incoming">模拟飞书来信</button><button id="reset">还原演示</button><label>处理方式<select id="mode"><option>手动</option><option>Codex</option><option>DSH</option><option>Antigravity</option></select></label></header>
+<main><aside><div class="lights" aria-hidden="true"><i></i><i></i><i></i></div><label class="search"><span id="glass"></span><input id="search" type="search" placeholder="搜索迭代、需求或负责人" aria-label="搜索迭代、需求或负责人"></label><div id="signal" aria-live="polite"></div><div id="core" aria-label="工作"></div><div id="items"></div><button id="health"></button></aside>
+<section><nav><span id="trail"></span><button id="handoff">交接…</button></nav><div id="content"></div><div class="foot"><button class="link" id="change">查看相关需求</button><span id="summary" aria-live="polite"></span></div></section></main>
+<p class="hint">演示数据　·　<kbd>↑</kbd> <kbd>↓</kbd> 切换事项　 <kbd>⌘</kbd> <kbd>F</kbd> 搜索　 <kbd>⌘</kbd> <kbd>K</kbd> 交接　 <kbd>空格</kbd> 快速查看　 <kbd>Esc</kbd> 返回　·　无真实监听、派单或发送</p>
+<dialog id="sheet" aria-labelledby="heading"></dialog><div id="notice" role="status"></div>
+<script>
+const $=id=>document.getElementById(id),symbols={
+ chat:'<path d="M21 11a9 8 0 0 1-9 8c-2 0-3-.25-4-.8L3 20l1.4-4.6A8 8 0 0 1 3 11a9 8 0 1 1 18 0Z"/><path d="M8 11h.02M12 11h.02M16 11h.02"/>',
+ ok:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+ warn:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3h.01"/>',
+ time:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ branch:'<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M6 8v8m12-8c0 6-12 2-12 8"/>',
+ sync:'<path d="M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5m-4 5a8 8 0 0 0 14 4l3-3m0 5v-5h-5"/>'}
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+symbols[k]+'</svg>'
+const tasks=[
+['chat','导出权限修复','林夏在等提测确认','R-218','导出权限修好了吗？现在能测吗？','林夏　·　飞书「订单体验」　14:20','测试用的接口还是 318，这次修复需要 319。',['前端构建|842 已部署','接口版本|318 → 需 319|!','权限回归|上次验证为 841|!'],'前端已更新，接口还差一版。等接口更新后再测导出权限。','核对接口 319，回归两类账号，记录构建号。','两类账号权限与设计一致'],
+['warn','结算页白屏','确认受影响的版本','BUG-54','刚才白屏了，跟这次发布有关吗？','阿乔　·　飞书「线上反馈」　14:12','时间接近，缺少用户实际加载的版本。',['生产发布|13:55 · 构建 123','首次反馈|14:12','报错页面|路径待补充|!'],'还在定位，暂时没确认和发布的关系。方便发一下页面路径和发生时间吗？有报错编号的话也请一起发我。','拿到路径和报错编号后，核对资源版本及错误日志。','定位受影响版本并复现'],
+['branch','订单筛选改版','核对灰度范围','R-207','可以发全量通知了么？','李然　·　飞书「版本发布」　13:45','最后一次观测到 10% 灰度。',['构建版本|731','生产灰度|10%','全量记录|尚未核实|!'],'目前查到的是 10% 灰度，先别发全量通知，等确认放量范围后再同步。','检查最新生产放量记录，不更改配置。','确认发布范围和时间'],
+['time','账单明细优化','等测试结果','R-193','等待测试环境的回归结果','测试环境　·　构建 605　13:35','新构建的回归仍在进行，无需催办。',['构建 605|已部署','回归测试|进行中|!'],'等回归报告出来，重点检查分页和金额精度。','核对构建 605 测试报告，检查分页和金额精度。','本次构建回归通过']]
+let i=0,updated=false,gap=false,edits={},timer
+function current(){
+ if(brief==='follow')return followup()
+ if(i===0&&brief)return latest()
+ const t=tasks[i].slice()
+ if(i===0&&updated){
+ t[2]='林夏在等提测确认';t[6]='前后端版本已对齐，可以开始权限回归。'
+ t[7]=['前端构建|842 已部署','接口版本|319 已生效','权限回归|等待本轮验证|!']
+ t[8]='测试环境的前后端版本已经对齐，可以开始测了。麻烦分别验证有权限和无权限的账号，回归结果还待确认。'
+ t[9]='在 842 + 319 上回归两类账号，记录结果。'
+ }
+ return t
+}
+function toast(s){$('notice').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('notice').textContent='',2800)}
+function copy(field){
+ navigator.clipboard.writeText(field.value).then(()=>toast('已复制到剪贴板')).catch(()=>{field.select();toast('已选中，请按 ⌘C 复制')})
+}
+symbols.calendar='<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/>'
+symbols.search='<circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/>'
+symbols.sliders='<path d="M4 7h7m4 0h5M4 17h4m4 0h8"/><circle cx="13" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'
+$('glass').innerHTML=icon('search')
+const cycles=[
+ {name:'订单与账单',id:'26.12-B',date:'12月30日',time:'20:00',members:[0,3]},
+ {name:'结算与筛选',id:'26.12-A',date:'12月29日',time:'13:30',members:[1,2]}
+]
+// 时间、操作、对象、负责人、状态。迭代与需求复用同一份发布清单。
+// 以下是模拟各来源返回的片段；文档、消息中的抽取结果用于演示，不请求模型。
+const issue = {id:'R-218',title:'导出权限修复',sprint:'26.12-B',owner:'我',review:'林夏',thread:'订单体验/导出',doc:'D38',release:'P72'}
+const doc = {id:'D38',section:'上线步骤',text:'先发订单接口，再发前端。冒烟通过后开启 export.permissionCheck。',key:'export.permissionCheck',target:'true'}
+const release={id:'P72',steps:[
+ ['20:00','发布订单接口','order-api · 319','陈屿','待回归'],
+ ['20:10','发布订单前端','order-web · 842','我','待接口发布']
+],change:{time:'20:20',name:'开启导出权限校验',key:'export.permissionCheck'}}
+const configState={key:'export.permissionCheck',published:'false',draft:'true'}
+const mentions=[
+ {id:'m12',thread:'订单体验/导出',time:'14:19',by:'陈屿',text:'R-218 的开关改由周可负责，我这次只发接口。',key:'export.permissionCheck',assignee:'周可'},
+ {id:'m13',thread:'订单体验/导出',time:'14:20',by:'林夏',text:'明晚导出权限要发哪些服务？谁来开开关？',replyTo:'m12'}
+]
+const assignments=[{time:'13:50',who:'陈屿'},{time:'14:26',who:'周可'}]
+let sync=0
+function collect(){
+ const a=assignments[sync], [note,q]=mentions
+ const sameTopic=note.text.split(/\s+/).includes(issue.id)&&note.thread===issue.thread&&q.replyTo===note.id&&q.thread===note.thread
+ const match=issue.doc===doc.id&&issue.release===release.id&&doc.key===release.change.key&&doc.key===configState.key
+ const conflict=sameTopic&&note.key===doc.key&&a.who!==note.assignee
+ const who=conflict?'待核实':a.who
+ const state=configState.published===doc.target?'已发布':configState.draft===doc.target?'草稿待发布':'待核对'
+ const config=match?[[release.change.time,release.change.name,'Apollo · '+doc.key+' = '+doc.target,who,state]]:[]
+ return {q,conflict,who,state,a,plan:{owner:issue.owner,review:issue.review,nodes:release.steps,config}}
+}
+let facts=collect()
+
+const plans=[
+ facts.plan,
+ {owner:'周可',nodes:[['13:55','发布结算页','checkout-web · 123','周可','已发布']],config:[]},
+ {owner:'我',nodes:[['13:30','发布订单前端','order-web · 731','我','已发布']],config:[['13:45','筛选面板灰度','Apollo · filter.rollout = 10%','李然','已生效'],['待定','扩大至全量','Apollo · filter.rollout = 100%','李然','待确认']]},
+ {owner:'我',nodes:[['20:15','发布账单明细页','billing-web · 605','我','待回归']],config:[['19:50','补充账单类型字典','字典 · BILL_TYPE 新增 REFUND','周可','已准备']]}
+]
+let view='message',cycle=0,scope=0
+const cycleFor=n=>cycles.findIndex(c=>c.members.includes(n))
+const members=()=>view==='cycle'?cycles[cycle].members:[i]
+function actions(kind){
+ return members().flatMap(n=>plans[n][kind].map(([at,name,what,who,status])=>({at,name,what,who,status,n}))).sort((a,b)=>a.at.localeCompare(b.at,'en'))
+}
+function focus(){
+ if(cycle===1&&view==='cycle')return ['筛选功能已灰度 10%，全量时间待定','李然负责放量。周可正在核对结算页白屏的影响范围。']
+ if(view==='cycle')return [updated?'两条需求都在等回归结果。':'导出权限在等接口，账单明细正在回归。',updated?'林夏负责导出权限回归。我负责发布两个前端，等回归通过再发。':'陈屿负责接口，林夏负责回归。我负责两个前端的发布。']
+ return [[updated?'请林夏验证两类账号的导出权限。':'等陈屿更新接口，再请林夏回归。','我负责前端。陈屿负责接口。'+(facts.conflict?'开关分工有变化，等来源更新。':facts.who+'负责开关。')+''],['白屏原因待核实。','周可排查结算页。我需要向阿乔确认路径与发生时间。'],['全量时间待李然确认。','我负责的前端已发布。放量前先核对灰度反馈。'],['等账单回归结果。','周可先补充字典，我再发布账单明细页。']][i]
+}
+function choose(type,n){
+ last={view,i,cycle,brief,scope};active='';brief=false
+ view=type;scope=0
+ if(type==='cycle')cycle=n
+ else{i=n;cycle=cycleFor(n)}
+ render()
+ if(matchMedia('(max-width:760px)').matches)document.querySelector('section').scrollIntoView()
+}
+function sidebar(){
+ const q=$('search').value.trim().toLowerCase()
+ const matches=str=>str.toLowerCase().includes(q)
+ const row=(type,n,name,info,sym)=>'<button class="row" data-page="'+type+'" data-id="'+n+'" aria-pressed="'+(type==='cycle'?view==='cycle'&&cycle===n:view!=='cycle'&&i===n)+'">'+icon(sym)+'<div><strong>'+name+'</strong><small>'+info+'</small></div></button>'
+ const group=(name,rows)=>rows.length?'<h3>'+name+'<span>'+rows.length+'</span></h3>'+rows.join(''):''
+ const groups=cycles.flatMap((c,k)=>matches([c.name,c.id,c.date,c.time].join(' '))?[row('cycle',k,c.name,c.id+' · '+c.date+' '+c.time,'calendar')]:[])
+ const reqs=cycles.flatMap(c=>c.members.filter(n=>matches([n===0?'周可 陈屿 林夏':'',tasks[n][1],tasks[n][3],c.name,c.id,c.date,plans[n].owner,plans[n].review,...plans[n].nodes.flat(),...plans[n].config.flat()].join(' '))).map(n=>row('req',n,tasks[n][1],tasks[n][3]+' · '+c.id,tasks[n][0])))
+ $('items').innerHTML=group('迭代',groups)+group('需求',reqs)
+ if(!groups.length&&!reqs.length)$('items').innerHTML='<p>没有匹配项。试试编号或同事姓名。</p>'
+}
+function overview(){
+ const c=cycles[cycle],all=view==='cycle',title=all?c.name:tasks[i][1],f=focus()
+ const timing=all
+  ? (cycle?'已开始发布 · '+c.date+' '+c.time+'　·　全量待定':'计划上线 · '+c.date+' '+c.time)+'　·　'+c.members.length+' 项需求'
+  : (cycle?'已发布 · ':'计划发布 · ')+c.date+' '+plans[i].nodes[0][0]+(i===2?'　·　全量待定':'')+'　·　负责人 '+plans[i].owner
+ $('trail').innerHTML=all?'迭代　/　'+c.id:'<button class="back" data-page="cycle" data-id="'+cycle+'">‹ '+c.name+' · '+c.id+'</button> / '+tasks[i][3]
+ $('handoff').hidden=all
+ $('content').innerHTML='<div class="title"><div class="when"><b>'+c.date.split('月')[0]+'月</b><strong>'+c.date.split('月')[1].slice(0,-1)+'</strong></div><div><h2>'+title+'</h2><small>'+timing+'</small></div></div><div class="focus">'+icon('warn')+'<span>'+f[0]+'<small>'+f[1]+'</small></span></div><div class="scopes"><h3>上线清单</h3><div>'+['全部','我负责','同事负责'].map((x,k)=>'<button data-scope="'+k+'" aria-pressed="'+(scope===k)+'">'+x+'</button>').join('')+'</div></div><div id="checklist"></div>'
+ checklist()
+ $('change').textContent=all?'查看迭代涉及的需求 ›':i===3?'查看跟进备注 ›':'查看飞书提问与回复 ›'
+ $('summary').textContent='模拟排期与发布单 · 北京时间'
+}
+function checklist(){
+ const all=view==='cycle'
+ $('checklist').innerHTML=['nodes','config'].map(kind=>{
+  const rows=actions(kind),filtered=rows.filter(x=>!scope||(x.who!=='待核实'&&(scope===1)===(x.who==='我')))
+  const label=kind==='nodes'?'发布节点':'配置变更'
+  const group='<div class="group">'+icon(kind==='nodes'?'branch':'sliders')+label+' · '+filtered.length+'</div>'
+  if(!filtered.length)return group+'<p class="empty">'+(!rows.length?'暂未发现配置记录':'没有匹配的'+label)+'</p>'
+  return group+filtered.map(x=>'<div class="entry"><time>'+x.at+'</time><div><strong>'+x.name+'</strong><small>'+x.what+'</small>'+(all?'<button data-page="req" data-id="'+x.n+'">'+tasks[x.n][3]+' · '+tasks[x.n][1]+' ›</button>':'')+'</div><span class="owner '+(x.who==='我'?'me':'')+'">'+(x.who==='待核实'?'<button class="whoBtn" onclick="reconcile()">待核实</button>':x.who)+'</span><span class="state '+(x.status.startsWith('已')?'good':x.status==='待确认'||x.status==='待回归'?'block':'')+'">'+x.status+'</span></div>').join('')
+ }).join('')
+}
+document.addEventListener('click',e=>{
+ const go=e.target.closest('[data-page]')
+ if(go){if(sheet.open)sheet.close();choose(go.dataset.page,Number(go.dataset.id))}
+ if(e.target.hasAttribute('data-scope')){
+  scope=Number(e.target.dataset.scope)
+  document.querySelectorAll('[data-scope]').forEach(b=>b.setAttribute('aria-pressed',b===e.target))
+  checklist()
+ }
+})
+$('search').oninput=sidebar
+$('search').onkeydown=e=>{
+ if(e.key==='Enter')document.querySelector('#items button')?.click()
+ if(e.key==='Escape'){$('search').value='';sidebar();$('search').blur()}
+}
+
+function render(){
+ const t=current(),key=bodyFor()
+ sidebar()
+ $('health').innerHTML=icon(gap?'warn':'sync')+'<span>'+(gap?'飞书 · 有观测缺口':'飞书 · '+(threadIndex.has(incoming.id)?'14:28':'14:21')+' 观测')+'</span>  详情'
+
+ if(view!=='message'){
+  overview()
+  document.querySelector('.focus').insertAdjacentHTML('afterend','<div id="context"></div>')
+  extras();return
+ }
+ $('handoff').hidden=false
+ $('trail').innerHTML='<button class="back" data-page="req" data-id="'+i+'">‹ '+t[3]+' · '+t[1]+'</button>'
+ $('content').innerHTML='<h2>'+t[4]+'</h2><p class="from">'+t[5]+'</p><p class="lead">'+t[6]+'</p><div class="facts">'+t[7].map(r=>{const [k,v,w]=r.split('|');return '<div class="line '+(w?'warn':'')+'">'+icon(w?'warn':'ok')+'<span>'+k+'</span><b>'+v+'</b></div>'}).join('')+'</div><h3>'+(i===3?'下一步':'回复草稿')+'</h3><div class="draft"><textarea aria-label="可编辑草稿"></textarea></div><footer><small>'+(gap?'有消息缺口，请先核对原会话':i===3?'仅供自己查看':i===0&&updated?'14:26 更新 · 请核对后手动发送':'可编辑 · 请回飞书手动发送')+'</small><button class="primary" id="copy">'+(i===3?'复制备注':'复制回复')+'</button></footer>'
+ const field=document.querySelector('.draft textarea')
+ field.value=edits[key]??t[8]
+ field.oninput=()=>{edits[key]=field.value}
+ $('copy').onclick=()=>copy(field)
+ $('change').textContent=i===0?(updated?'还原部署演示':'模拟接口部署完成'):(gap?'还原观测状态':'演示网页休眠')
+ $('summary').textContent=$('mode').value+' · '+(i===0?(updated?'14:26':'14:21'):'14:21')+' 核对'
+ document.querySelector('.facts').insertAdjacentHTML('afterend','<div id="context"></div>')
+ if(i!==3)$('content').insertAdjacentHTML('afterbegin','<div id="hintLine">飞书网页 · 模拟捕获　 <button class="link" style="padding:0" onclick="listMail()" id="total">全部待答 '+(threadIndex.has(incoming.id)?5:4)+' ›</button></div>')
+ extras()
+}
+const sheet=$('sheet')
+const actionsBar=['现在','继续','回答','交接','确认']
+const labels=['飞书与待办','回到上次工作','飞书消息','生成简报','处理分歧']
+const icons=['time','branch','chat','sync','warn']
+let active='现在',last={view:'message',i:0,cycle:0,brief:true},brief=true
+const incoming={id:'m14',thread:'订单体验/导出',time:'14:28',by:'林夏',text:'那这个开关现在已经生效了吗？',replyTo:'m13'}
+const threadIndex=new Map([[facts.q.id,{topic:facts.q.thread,id:issue.id}]])
+function followup(){
+ const msg=latest()
+ msg[4]=incoming.text
+ msg[5]='林夏　·　飞书「订单体验」　14:28'
+ msg[6]='Apollo 最新发布值是关闭，开启还停在草稿。'
+ msg[7]=['回复林夏上一条提问|已关联 R-218','Apollo · 最新发布值|false','Apollo · 草稿|true|!']
+ msg[8]='现在查到的最新发布值还是关闭，开启只写进了草稿。计划明晚等前端和接口都发完、冒烟通过后再开启。'
+ msg[9]='按发布记录确认开关是否发布，再核对应用生效情况。'
+ return msg
+}
+function receive(event){
+ if(gap){toast('页面休眠中，请先通过飞书状态恢复观测');return}
+ if(threadIndex.has(event.id))return
+ const parent=threadIndex.get(event.replyTo)
+ if(!parent||parent.topic!==event.thread)return
+ threadIndex.set(event.id,parent)
+ $('incoming').textContent='来信已捕获'
+ $('incoming').disabled=true
+ $('signal').innerHTML='<button>林夏追问 · 已关联 '+parent.id+'　查看 ›</button>'
+ $('signal').firstChild.onclick=()=>openMail(0,'follow')
+ controls()
+ if($('total'))$('total').textContent='全部待答 5 ›'
+}
+$('incoming').onclick=()=>receive(incoming)
+const bodyFor=()=>brief==='follow'?'follow':brief&&i===0?'release-'+sync:i+'-'+(i===0&&updated)
+function latest(){
+ const [api,web]=facts.plan.nodes,q=facts.q
+ const name=facts.conflict?'负责人有变更，等确认后再同步。':facts.who+'负责开关。'
+ const response='明晚 '+api[0]+' '+api[3]+'先发订单接口，'+web[0]+' 我发前端。冒烟通过后再开导出权限，'+(facts.conflict?'开关负责人还在核对。':'由'+facts.who+'操作。')
+ return ['chat',issue.title,'林夏在等回复',issue.id,q.text,q.by+'　·　飞书「订单体验」　'+q.time,
+ facts.conflict?'两个发布节点已排好，开关负责人有分歧。':'分工已更新，开关由'+facts.who+'负责。',
+ ['12 月 30 日 · '+api[0]+' 接口 / '+web[0]+' 前端|陈屿 / 我','开启导出权限 · '+release.change.time+' 计划|'+facts.state+'|!',facts.conflict?'Meegle 写陈屿，群里说周可|待核实|!':'Meegle 与群消息一致|'+facts.who],
+ response, name+'核对接口和前端发布记录，再看配置是否已发布。','按发布单核实分工与进展，不代为执行']
+}
+function controls(){
+ $('core').innerHTML=actionsBar.map((x,k)=>'<button data-core="'+k+'" aria-label="'+x+' '+labels[k]+'" aria-pressed="'+(x===active)+'">'+icon(icons[k])+'<span>'+x+'</span><small>'+['','', '飞书 · '+(threadIndex.has(incoming.id)?5:4),'',facts.conflict?'1':''][k]+'</small></button>').join('')
+}
+function openMail(n,isBrief=false,from='回答'){
+ $('search').value=''
+ if(view!=='message'||i!==n||brief!==isBrief)last={view,i,cycle,brief,scope}
+ if(isBrief==='follow')$('signal').replaceChildren()
+ i=n;cycle=cycleFor(n);view='message';brief=isBrief;active=from;scope=0
+ render()
+ if(matchMedia('(max-width:760px)').matches)document.querySelector('section').scrollIntoView()
+}
+function listMail(){
+ const messages=[latest(),...tasks.slice(0,3)]
+ if(threadIndex.has(incoming.id))messages.push(followup())
+ show('回答 · 飞书消息','<p class="meta">模拟网页捕获　·　3 个讨论，'+messages.length+' 条待答</p>'+messages.map((m,k)=>'<button class="mail" data-mail="'+k+'"><small>'+m[5]+'　·　'+m[3]+'</small><strong>'+m[4]+'</strong></button>').join(''),'继续当前工作',()=>sheet.close())
+ sheet.querySelectorAll('[data-mail]').forEach(b=>b.onclick=()=>{sheet.close();const k=Number(b.dataset.mail);if(k===4)openMail(0,'follow');else openMail(k===0?0:k-1,k===0)})
+ $('cancel').hidden=true
+}
+function setSync(n){
+ sync=n;facts=collect();plans[0]=facts.plan
+ sheet.close()
+ render()
+ toast(sync?'Meegle 已补齐分工，清单、交接和建议回复已同步':'已恢复两条来源不一致时的状态')
+}
+function reconcile(){
+ const detail='<p>R-218 · '+release.change.name+'</p><div class="proof"><b>Meegle · 配置子任务　'+facts.a.time+'</b><p>执行人　'+facts.a.who+'</p><b>飞书 · 陈屿　14:19</b><p>'+mentions[0].text+'</p></div>'
+ show(facts.conflict?'谁来开导出权限？':'分工已核对',detail+'<p class="meta">'+(facts.conflict?'已保留两条记录，建议回复暂时省略人名。可以先处理其他事，等来源更新后自动消除分歧。':'两处都指向周可。这里只确认了分工，配置仍是草稿。')+'</p>',facts.conflict?'模拟收到 Meegle 更新':'查看新回复',()=>{if(facts.conflict)setSync(1);else{sheet.close();openMail(0,true)}})
+ $('cancel').textContent=facts.conflict?'等来源更新':'关闭'
+}
+function evidence(){
+ const pieces=[
+ ['飞书网页 · 订单体验　14:20','林夏回复了陈屿的消息。上条消息明确写了 R-218，同一话题内继承关联。'],
+ ['Meegle · R-218　'+facts.a.time,'所属迭代 26.12-B，关联文档 D38 和发布单 P72。前端由我负责，配置子任务分给'+facts.a.who+'。'],
+ ['需求文档 D38 · '+doc.section,doc.text],
+ ['发布单 P72 · 计划','12 月 30 日　'+release.steps.map(x=>x[0]+' '+x[2]+'（'+x[3]+'）').join('，')+'。20:20 计划开启校验。'],
+ ['Apollo · 生产配置','键 '+doc.key+'。最新发布值为 '+configState.published+'，草稿为 '+configState.draft+'。发布动作尚未发生。'],
+ ['飞书网页 · 陈屿　14:19',mentions[0].text]
+ ]
+ if(brief==='follow')pieces.unshift(['飞书网页 · 林夏　14:28','引用 14:20 的原消息，沿同一话题关联到 R-218，再核对 Apollo 最新发布。'])
+ show('这些信息从哪里来？','<p class="meta">R-218　·　以下均为模拟来源</p><div class="proof">'+pieces.map(([k,v])=>'<b>'+k+'</b><p>'+v+'</p>').join('')+'</div>',facts.conflict?'查看分歧':'查看回复',()=>{sheet.close();if(facts.conflict)reconcile();else openMail(0,true)})
+}
+$('core').onclick=e=>{
+ const b=e.target.closest('[data-core]');if(!b)return
+ const k=Number(b.dataset.core)
+ if(k===0)openMail(0,$('signal').firstChild?'follow':true,'现在')
+ if(k===1){const prev={view,i,cycle,brief,scope};$('search').value='';({view,i,cycle,brief,scope=0}=last);last=prev;active='继续';render();toast('已回到上次处理的位置')}
+ if(k===2)listMail()
+ if(k===3){if(view==='cycle')pickHandoff();else $('handoff').click()}
+ if(k===4)reconcile()
+}
+function extras(){
+ controls()
+ const all=view==='cycle',r=all?cycle===0:i===0
+ const showing=view==='message'&&brief&&i===0
+ $('context').innerHTML=(showing?'<button class="link" id="why">查看 '+(brief==='follow'?7:6)+' 条来源</button>':r?'<button class="link" id="openReply">飞书 · 林夏在等回复 ›</button>':'')+(r&&facts.conflict?'<button class="attention" id="verify">确认开关负责人</button>':'')
+ if($('why'))$('why').onclick=evidence
+ if($('verify'))$('verify').onclick=reconcile
+ if($('openReply'))$('openReply').onclick=()=>openMail(0,true)
+ if(view==='message'&&i!==3){
+  const heading=document.querySelector('#content h3')
+  heading.textContent='建议回答'
+  if(showing){
+   $('change').textContent='查看对应需求 ›'
+   $('summary').textContent='飞书网页 · '+(gap?'观测有缺口':'模拟捕获')+'　·　'+(brief==='follow'?'14:28':sync?'14:26':'14:21')
+   if(brief!=='follow'&&sync&&edits['release-0']!==undefined){
+    const old=document.createElement('button');old.textContent='查看先前编辑';old.className='link old'
+    old.onclick=()=>{show('先前编辑的草稿','<p id="old"></p><small>负责人变更前的内容，供对照。</small>','返回新稿',()=>sheet.close());$('old').textContent=edits['release-0'];$('cancel').hidden=true}
+    heading.append(old)
+   }
+  }
+ }
+}
+
+function show(title,body,action,done){
+ sheet.innerHTML='<h2 id="heading">'+title+'</h2>'+body+'<footer><button id="cancel">返回</button><button id="done" class="primary">'+action+'</button></footer>'
+ $('cancel').onclick=()=>sheet.close();$('done').onclick=done;sheet.showModal()
+}
+function pickHandoff(){
+ const c=cycles[cycle]
+ show('交接哪项需求？',c.members.map(n=>'<button class="mail" data-select="'+n+'">'+tasks[n][3]+' · '+tasks[n][1]+'</button>').join(''),'取消',()=>sheet.close())
+ $('cancel').hidden=true
+ sheet.querySelectorAll('[data-select]').forEach(b=>b.onclick=()=>{sheet.close();choose('req',Number(b.dataset.select));$('handoff').click()})
+}
+function related(){
+ const c=cycles[cycle]
+ show(c.name+' · 相关需求',c.members.map(n=>'<button style="margin:8px 0" class="row" data-page="req" data-id="'+n+'">'+icon(tasks[n][0])+'<div><strong>'+tasks[n][3]+'　'+tasks[n][1]+'</strong><small>'+plans[n].nodes[0][0]+' · 负责人 '+plans[n].owner+'</small></div></button>').join(''),'查看全部发布步骤',()=>{sheet.close();choose('cycle',cycle)})
+}
+$('quick').onclick=()=>{
+ if(view!=='message'){
+  const title=view==='cycle'?cycles[cycle].name:tasks[i][1]
+  const info=[...actions('nodes'),...actions('config')].sort((a,b)=>a.at.localeCompare(b.at,'en'))
+  show(title+' · '+cycles[cycle].date,'<p>'+focus().join('')+'</p><div class="note">'+info.map(x=>x.at+'　'+x.name+' · '+x.who+' · '+x.status).join('\n')+'</div>',view==='cycle'?'查看相关需求':'查看跟进',()=>{sheet.close();view==='cycle'?related():choose('message',i)})
+  return
+ }
+ const t=current(),draft=document.querySelector('.draft textarea')
+ show(t[4],'<p class="meta">'+t[3]+' · '+t[5]+'</p><p><strong>'+t[6]+'</strong></p>'+document.querySelector('.facts').outerHTML+'<small>'+$('summary').textContent+' · '+(gap?'消息有缺口，请先核对飞书':'模拟数据')+'</small><p id="excerpt"></p>',i===3?'复制备注':'复制回复',()=>copy(draft))
+ $('excerpt').textContent=draft.value
+ $('cancel').textContent='回到详情'
+}
+$('health').onclick=()=>show('飞书网页版 · 观测范围','<p>'+(gap?'飞书页面已休眠。期间消息可能缺失，先回飞书核对。':'最近一次看到消息列表变化的时间为 '+(threadIndex.has(incoming.id)?'14:28':'14:21')+'。页面未显示的会话可能缺失。')+'</p><small>这是模拟状态。此页面没有接入飞书。</small>',gap?'还原演示状态':'模拟休眠',()=>{gap=!gap;sheet.close();render()})
+$('handoff').onclick=()=>{
+ const t=current()
+ show('交接当前工作','<p>交给　<select id="target" aria-label="交给谁"><option>自己</option><option>Codex</option><option>DSH</option><option>Antigravity</option></select></p><textarea aria-label="交接说明" id="note"></textarea><small>只复制交接说明。保留原会话，不传聊天记录或审批权限。</small>','复制交接说明',()=>copy($('note')))
+ $('target').value=$('mode').value==='手动'?'Codex':'自己'
+ function fill(){ $('note').value=[t[3]+' · '+t[1]+'    →    '+$('target').value,'迭代：'+cycles[cycle].id+' · '+cycles[cycle].date,...plans[i].nodes.concat(plans[i].config).map(a=>a.join(' · ')),'范围：只读核对，禁止发布、发消息或改配置。','已知：'+t[7].map(r=>r.split('|').slice(0,2).join(' ')).join('，'),'已排除：'+[brief?'配置草稿不代表已发布。':'841 的旧报告不覆盖本次候选包。','单凭发布时间无法定位原因。','构建成功未证明全量放开。','本次回归还没有最终结论。'][i],'下一步：'+t[9],'验收：'+t[10]+'。','请先核对当前版本。若有变化，标出差异。'].join('\n') }
+ $('target').onchange=()=>{
+ const note=$('note'),parts=note.value.split('\n')
+ if(parts[0].startsWith(t[3]+' · ')&&parts[0].includes('    →    ')){
+  parts[0]=parts[0].split('    →    ')[0]+'    →    '+$('target').value
+  note.value=parts.join('\n')
+ }
+ };fill()
+}
+$('change').onclick=()=>{
+ if(view==='cycle'){related();return}
+ if(view==='req'){choose('message',i);return}
+ if(i===0&&brief){choose('req',i);return}
+ if(i===0){updated=!updated;toast(updated?'接口 319 已部署到测试环境，旧草稿已保留':'已恢复先前草稿')}else gap=!gap;render()}
+$('mode').onchange=()=>{render();toast('已切换模拟方式，任务与草稿已保留')}
+$('reset').onclick=()=>{threadIndex.delete(incoming.id);$('incoming').disabled=false;$('incoming').textContent='模拟飞书来信';$('signal').replaceChildren();sync=0;facts=collect();plans[0]=facts.plan;active='现在';last={view:'message',i:0,cycle:0,brief:true};brief=true;i=0;cycle=0;view='message';scope=0;$('search').value='';updated=false;gap=false;edits={};$('mode').selectedIndex=0;render();toast('已还原演示')}
+document.addEventListener('keydown',e=>{
+ if(sheet.open)return
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){e.preventDefault();$('search').select();return}
+ if(e.code==='Space'&&e.target.tagName==='BODY'){e.preventDefault();$('quick').click()}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(view==='cycle')pickHandoff();else $('handoff').click()}
+ if(['TEXTAREA','SELECT','INPUT'].includes(e.target.tagName))return
+ if(e.key==='Escape'&&view!=='cycle')choose(view==='message'?'req':'cycle',view==='message'?i:cycle)
+ if(['ArrowUp','ArrowDown'].includes(e.key)){
+  const rows=[...document.querySelectorAll('#items button')],k=rows.findIndex(b=>b.getAttribute('aria-pressed')==='true')
+  const next=rows[k+(e.key==='ArrowUp'?-1:1)]
+  if(next){e.preventDefault();next.click();document.querySelector('#items [aria-pressed=true]').focus()}
+ }
+})
+render()
+</script></html>
