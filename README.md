@@ -2,6 +2,10 @@
 
 一个个人研发工作台的交互原型。当同事在飞书追问「这个开关已经生效了吗」，接续沿着消息引用找到需求，对照发布单和配置记录，给你一条可以核对、修改的建议回答。
 
+## 接手项目
+
+从[工作交接](docs/handoff.md)了解当前进度、已定方向和下一项验证。按需查看[产品设计](docs/product.md)、[技术方案](docs/architecture.md)、[社区调研](docs/research/community.md)和 [SuperAgent 与多工具调研](docs/research/superagent.md)。
+
 ## 试一遍
 
 下载仓库，用浏览器打开 [index.html](index.html)。无需安装依赖或登录。所有人名、消息和发布记录均为演示数据，刷新页面即可重置。
