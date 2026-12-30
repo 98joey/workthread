@@ -1,10 +1,14 @@
+*Take as little human attention as possible, and give as much value as possible.*
+
 # 接续 · Workthread
 
-一个个人研发工作台的交互原型。当同事在飞书追问「这个开关已经生效了吗」，接续沿着消息引用找到需求，对照发布单和配置记录，给你一条可以核对、修改的建议回答。
+一个个人研发工作台。[Mac 应用](desktop/README.md) 提供只读 Meegle 同步、继续工作、拟稿和交接。根页面为独立的交互原型。当同事在飞书追问「这个开关已经生效了吗」，工作台会结合会话、需求文档、Meegle 流程、提交和可核实的部署记录拟稿。配置实际生效仍需另行核实。见[回答的查证机制](docs/answer.md)。
 
 ## 接手项目
 
 从[工作交接](docs/handoff.md)了解当前进度、已定方向和下一项验证。按需查看[产品设计](docs/product.md)、[技术方案](docs/architecture.md)、[社区调研](docs/research/community.md)和 [SuperAgent 与多工具调研](docs/research/superagent.md)。
+
+[飞书扩展](extension/README.md) 与 Mac 应用配对后，可将来信带入「回答」，依据单次迭代快照匹配需求并生成本地草稿。发布记录和配置生效证据仍需核实。另见[只读发现实验](spikes/discovery/README.md)及工作交接。
 
 ## 试一遍
 

@@ -1,0 +1,62 @@
+<!doctype html><meta charset="utf-8"><title>Workthread · 合成消息回放</title>
+<h1>合成消息回放</h1><p>在受控 DOM 中观察变更。没有连接飞书。</p>
+<pre id="out">Running</pre><section></section>
+<script type="module">
+import {watch} from './core.mjs'
+const root=document.querySelector('section'), events=[], tests=[]
+const tick=()=>new Promise(resolve=>setTimeout(resolve,0))
+function append(i,chat='A'){
+  const row=document.createElement('div')
+  Object.assign(row.dataset,{row:'1',direction:'other',account:'demo',chat,topic:'t',id:'m'+i,seq:i,rev:'1',reply:'m1'})
+  row.textContent=i===1?'R-218':'开关已生效吗？'
+  root.append(row)
+  return row
+}
+function check(group,pass){ tests.push({group,pass}) }
+append(1)
+const monitor=watch(root,{account:'demo',chat:'A'},10,e=>events.push(e))
+for(let i=0;i<5;i++){
+  const n=11+i, start=events.length, row=append(n)
+  await tick()
+  check('visible',events.length===start+1&&events.at(-1).issue==='R-218'&&events.at(-1).id==='m'+n)
+  row.replaceWith(row.cloneNode(true))
+  await tick()
+  check('redraw',events.length===start+1)
+  append(2+i)
+  await tick()
+  check('history',events.length===start+1)
+  append(n,'B')
+  await tick()
+  check('other chat',events.length===start+1)
+  const current=root.querySelector('[data-id="m'+n+'"]')
+  current.dataset.rev=2
+  current.firstChild.data='R-193 确认？'
+  await tick()
+  const edited=events.at(-1).action==='edited'&&events.at(-1).issue==='R-193'
+  current.dataset.removed='true'
+  current.dataset.rev=3
+  await tick()
+  check('edit + withdraw',edited&&events.at(-1).action==='withdrawn'&&events.at(-1).issue===null&&events.length===start+3)
+  monitor.stop()
+  append(30+i).remove()
+  monitor.start()
+  await tick()
+  check('gap detectable, event lost',monitor.gap&&events.length===start+3)
+}
+const count=events.length
+const self=append(46)
+self.dataset.direction='self'
+await tick()
+self.dataset.id='stable'
+await tick()
+const selfSuppressed=events.length===count
+const noid=append(50)
+delete noid.dataset.id
+await tick()
+const missingIgnored=events.length===count
+append(51).remove()
+await tick()
+document.querySelector('#out').textContent=JSON.stringify({cases:tests.length,failed:tests.filter(t=>!t.pass),
+events:count,selfSuppressed,missingIgnored,transientLost:events.length===count,gap:monitor.gap},null,2)
+monitor.stop()
+</script>

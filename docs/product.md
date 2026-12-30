@@ -1,3 +1,5 @@
+*Take as little human attention as possible, and give as much value as possible.*
+
 # 接续的产品取舍
 
 **让一个刚被打断的开发者，在原来的问题旁边，看见可以放心说出口的下一句话。** 如果还得自己翻群聊、合并进度、填表和重新向 Agent 讲一遍，产品就没有减轻工作。

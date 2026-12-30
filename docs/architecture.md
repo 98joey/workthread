@@ -1,6 +1,8 @@
+*Take as little human attention as possible, and give as much value as possible.*
+
 # 技术方案与验收路径
 
-**以下为实现提案。** 现有运行代码是 [index.html](../index.html) 中的演示数据与交互逻辑。实现优先验证一条来信到建议答复、重开与交接的全过程。语言、数据库、原生外壳和模型供应方未选定。
+**以下为实现提案。** 以下描述初始原型，独立实验进展见[工作交接](handoff.md)。原型是 [index.html](../index.html) 中的演示数据与交互逻辑。实现优先验证一条来信到建议答复、重开与交接的全过程。语言、数据库、原生外壳和模型供应方未选定。
 
 ## 1　工作台与执行者的职责
 

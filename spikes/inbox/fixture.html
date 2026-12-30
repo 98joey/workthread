@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><title>Controlled incoming messages</title>
+<h2 class="chatWindow_chatName">Example</h2>
+<main></main>
+<button onclick="run()">Run fixture</button>
+<script>
+const main=document.querySelector('main')
+function row(id,text,self=false){
+  const wrapper=document.createElement('div')
+  wrapper.className='messageItem-wrapper'
+  wrapper.dataset.id=id
+  const item=document.createElement('div')
+  item.className='message-is-p2p '+(self?'message-self':'message-not-self')
+  const content=document.createElement('p')
+  content.className='message-content'
+  content.textContent=text
+  item.append(content)
+  wrapper.append(item)
+  main.append(wrapper)
+  return wrapper
+}
+row('0','历史')
+function run(){
+  row('1','本人发出的消息',true)
+  const r=row('2','现在能上线吗？')
+  setTimeout(()=>r.replaceWith(r.cloneNode(true)),100)
+  setTimeout(()=>row('3','现在能上线吗？'),650)
+  setTimeout(()=>{
+    document.querySelector('h2').textContent='Different'
+    row('4','其他对话')
+  },1600)
+}
+</script>

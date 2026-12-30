@@ -12,3 +12,9 @@ dist/
 .claude/
 .agents/
 .mcp.json
+
+# Local build artifacts and agent state
+__pycache__/
+*.py[cod]
+*.app/
+.superagent/
