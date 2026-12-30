@@ -42,6 +42,17 @@ def _git(repo, deadline, *args):
     return _run(cmd, repo, _GIT_ENV, deadline, 1)
 
 
+def _origin(repo, deadline):
+    raw = _git(repo, deadline, 'config', '--local', '--no-includes', '--get-all', 'remote.origin.url')
+    origin = _ORIGIN.fullmatch(raw.decode().removesuffix('\n'))
+    if not origin:
+        return None
+    path = origin[3].removesuffix('.git')
+    if path.split('/')[-1] != repo.name or not delivery._label(repo.name):
+        return None
+    return (origin[1] or origin[2]).lower(), path
+
+
 def _branches(repo, deadline, key):
     raw = _git(repo, deadline, 'for-each-ref', '--format=%(objectname)%00%(refname:strip=2)%00%(symref)',
                'refs/heads/')
@@ -86,39 +97,62 @@ def _commits(repo, deadline, prefixes, key, title):
     return matches, len(matches) != len(prefixes)
 
 
-def _target(repo, deadline, prefixes, key, title):
+def _target(repo, deadline, prefixes, key, title, links=()):
     git = repo / '.git'
     try:
         if (any((git / part).is_symlink() for part in
                 ('HEAD', 'config', 'objects', 'refs', 'packed-refs', 'commondir'))
                 or (git / 'objects/info/alternates').exists() or (git / 'commondir').exists()):
             return None, True
-        if prefixes:
-            shas, partial = _commits(repo, deadline, prefixes, key, title)
-        else:
-            shas, partial = _branches(repo, deadline, key)
-        if not shas or not delivery._label(repo.name):
-            return None, partial or bool(shas)
-        raw = _git(repo, deadline, 'config', '--local', '--no-includes', '--get-all', 'remote.origin.url')
-        origin = _ORIGIN.fullmatch(raw.decode().removesuffix('\n'))
+        shas, partial = set(), False
+        if prefixes or not links:
+            try:
+                if prefixes:
+                    shas, partial = _commits(repo, deadline, prefixes, key, title)
+                else:
+                    shas, partial = _branches(repo, deadline, key)
+            except _ERRORS:
+                partial = True
+        if not shas and not links:
+            return None, partial
+        origin = _origin(repo, deadline)
         if not origin:
             return None, True
-        host = (origin[1] or origin[2]).lower()
-        path = origin[3].removesuffix('.git')
-        if not delivery._label(path.split('/')[-1]):
+        # Only internal reverse links carry a path and full SHA. A display ref
+        # must still pass _commits, even when it shares a prefix with a link.
+        for link in links:
+            project = link.get('project')
+            if project and project[:2] != origin:
+                partial = True
+                continue
+            shas.add(link['sha'])
+            mr = link.get('mr')
+            if project and mr and mr['state'] == 'merged':
+                shas.update(sha for sha in mr['versions'] if _SHA.fullmatch(sha))
+        if not shas:
             return None, True
-        return (host, path, shas), partial
+        return (*origin, shas), partial
     except _ERRORS:
         return None, True
 
 
-def _targets(roots, git, key, title, deadline):
+def _targets(roots, git, key, title, deadline, links=(), declared=None):
     repos, _, partial = delivery._discover(roots)
+    declared = declared or {}
     partial |= git['status'] == 'partial'
     by_name = {}
     for repo in repos:
         by_name.setdefault(repo.name, []).append(repo)
     wanted = {}
+    linked = {}
+    for link in links:
+        repo = link['repo']
+        if (repo not in repos or (len(by_name[repo.name]) != 1 and repo.name not in declared)
+                or not _SHA.fullmatch(link['sha'])):
+            partial = True
+            continue
+        linked.setdefault(repo, []).append(link)
+        wanted.setdefault(repo, set())
     if git['facts']:
         for fact in git['facts']:
             name, _, prefix = fact['ref'].partition(' · ')
@@ -127,12 +161,22 @@ def _targets(roots, git, key, title, deadline):
                 partial = True
                 continue
             wanted.setdefault(paths[0], set()).add(prefix)
-    elif key:
-        wanted = dict.fromkeys(sorted(repos))
+    elif key and git['status'] != 'unavailable':
+        for repo in sorted(repos):
+            if len(by_name[repo.name]) == 1:
+                wanted.setdefault(repo, set())
+            else:
+                partial = True
+    # A missing or unsafe declared checkout must not redirect a name-only
+    # commit or branch lookup to a different workspace.
+    for repo in list(wanted):
+        if repo.name in declared and declared[repo.name] != repo:
+            del wanted[repo]
+            partial = True
     projects = {}
     with ThreadPoolExecutor(max_workers=4) as pool:
         for result, truncated in pool.map(
-                lambda repo: _target(repo, deadline, wanted[repo], key, title), wanted):
+                lambda repo: _target(repo, deadline, wanted[repo], key, title, linked.get(repo, ())), wanted):
             partial |= truncated
             if result:
                 host, path, shas = result
@@ -205,21 +249,23 @@ def _event(row, project, component, shas, branch):
     return event
 
 
-def collect(item, roots, git, pinned=None):
+def collect(item, roots, git, pinned=None, *, links=(), declared=None):
     """Check up to three exact projects, one page each, within a shared 8s budget."""
     deadline = time.monotonic() + 8
     facts, read, partial = {}, False, False
     key, title = delivery._identity(item)
-    if git.get('status') not in ('ok', 'partial', 'missing') or not (key or title):
+    if not (key or title) or (not links and git.get('status') not in ('ok', 'partial', 'missing')):
         return delivery._result([], False, False)
-    projects, partial = _targets(roots, git, key, title, deadline)
+    # Leave time for auth and deployments when scanning other local branches.
+    scan_deadline = deadline - 5 if links else deadline
+    projects, partial = _targets(roots, git, key, title, scan_deadline, links, declared)
     if not projects:
         return delivery._result([], False, False)
     try:
         hosts = _hosts(deadline, pinned=pinned)
     except _ERRORS:
         return delivery._result([], False, False)
-    eligible = [p for p in projects if p[0] in hosts]
+    eligible = [p for p in projects if p[0] in hosts and (not pinned or p[0] == pinned)]
     partial |= len(projects) > min(len(eligible), _PROJECTS)
     for host, path in eligible[:_PROJECTS]:
         try:
@@ -228,6 +274,9 @@ def collect(item, roots, git, pinned=None):
                     or type(info.get('id')) is not int or info['id'] <= 0):
                 raise ValueError
             project = info['id']
+            if any(link['project'][2] != project for link in links
+                   if link.get('project') and link['project'][:2] == (host, path)):
+                raise ValueError
             rows = _get(host, f'projects/{project}/deployments?order_by=updated_at&sort=desc&per_page={_PAGE}',
                         deadline)
             if not isinstance(rows, list):
@@ -239,7 +288,8 @@ def collect(item, roots, git, pinned=None):
         partial |= len(rows) >= _PAGE
         for row in rows[:_PAGE]:
             try:
-                event = _event(row, project, path.split('/')[-1], projects[host, path], not git['facts'])
+                event = _event(row, project, path.split('/')[-1], projects[host, path],
+                               not git['facts'] and not links)
                 if event:
                     identity = (host, project, row['id'])
                     if facts.setdefault(identity, event) != event:

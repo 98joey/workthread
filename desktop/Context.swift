@@ -59,8 +59,9 @@ extension Workthread {
     func answerRequest(_ body:[String:Any]){
         guard let id=body["request"] as? String,id.count<96,
               let account=body["account"] as? String,currentKey=="workthread-"+account else{return}
+        let cycle=currentCycle
         let complete: (Any)->Void = { [weak self] value in
-            guard let self=self,self.currentKey=="workthread-"+account else{return}
+            guard let self=self,self.currentKey=="workthread-"+account,self.currentCycle==cycle else{return}
             self.web.callAsyncJavaScript("window.contextResult(id,value)",arguments:["id":id,"value":value],
                                         in:nil,in:.page,completionHandler:nil)
         }
@@ -74,7 +75,9 @@ extension Workthread {
             } else { complete([String:String]()) }
         } else if let item=body["item"] as? String,let updated=body["updated"] as? String,
                   let sprint=body["sprint"] as? String {
-            context.collect(["account":account,"item":item,"updated":updated,"sprint":sprint],resources:resources){complete($0)}
+            var query=["account":account,"item":item,"updated":updated,"sprint":sprint]
+            if !cycle.isEmpty { query["cycleId"]=cycle }
+            context.collect(query,resources:resources){complete($0)}
         }
     }
 }

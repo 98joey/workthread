@@ -38,13 +38,22 @@ export function associate(msg,items,sprint){
   return {why:cycle?'匹配迭代，需求待确认':'还没有明确的需求线索',cycle}
 }
 
-export function suggestionFor(msg,item){
+export function snapshotWarning(data){
+  if(data?.syncFailed)return 'Meegle 同步失败，当前进度待核实。'
+  if(data?.updated===undefined)return ''
+  const at=Date.parse(data.updated)
+  return !Number.isFinite(at)||Date.now()-at>=30*60*1000?'Meegle 快照已过期，当前进度待核实。':''
+}
+
+export function suggestionFor(msg,item,data){
   if(msg.blocked)return ''
   const text=msg.text
   if(/测试消息|测试一下|收到没|能收到/.test(text))return '收到了，谢谢！'
   const config=/开关|配置|生效|数据源/.test(text)
   const rollout=/发布|上线|进度|进展|什么时候|时间|好了|回归|验收|部署|联调|提测|完成|怎么样|哪一步|排期|延期/.test(text)
   if(!item)return config||rollout?'你指的是哪一项需求？发我一下需求名或编号，我核实进度后回复你。':'收到，我先看一下。'
+  const warning=snapshotWarning(data)
+  if(warning)return warning
   if(!rollout&&!config)return /[?？]|麻烦|帮忙/.test(text)?'我先核对一下「'+item.title+'」的具体情况，再回复你。':'收到，谢谢同步。'
   const now=new Date()
   const today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-')

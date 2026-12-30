@@ -7,7 +7,7 @@ final class InboxServer {
     private let queue = DispatchQueue(label:"Workthread.Local")
     private var last: Double = 0
     private var pending=0
-    var accept: ((String,[[String:Any]],Bool)->Void)?
+    var accept: ((String,[[String:Any]],Bool,[String]?)->Void)?
     var failed: (()->Void)?
     private let pairURL: URL
     init(home:URL){pairURL=home.appendingPathComponent("pair.json")}
@@ -68,8 +68,10 @@ final class InboxServer {
               let ts=msg["ts"] as? Double,ts>last,abs(ts-Date().timeIntervalSince1970*1000)<30000,
               let live=msg["live"] as? Bool,let rows=msg["rows"] as? [[String:Any]],rows.count<=100
         else {return false}
+        let evicted=msg["evicted"] as? [String]
+        guard (evicted?.count ?? 0)<=100 else {return false}
         last=ts
-        DispatchQueue.main.async {self.accept?(account,rows,live)}
+        DispatchQueue.main.async {self.accept?(account,rows,live,evicted)}
         return true
     }
 }

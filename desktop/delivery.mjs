@@ -12,6 +12,29 @@ function serviceState(row){
   if(row.mr?.state==='opened')return 'MR 待合入'
   return row.branch?'发布进度待核实':'待核对版本'
 }
+function sampleCase(text){
+  const matches=[...text.matchAll(/(?:^|[^a-z0-9_])case\s*([0-9]+)(?![a-z0-9_]|\s*[.,，、/~-]\s*[0-9])/gi)]
+  return matches.length===1?matches[0][1]:null
+}
+function clearedSamples(gates,tasks,{qaOwnerIds,workflowIncomplete}){
+  const cleared=new Set()
+  if(workflowIncomplete||!Array.isArray(qaOwnerIds)||!qaOwnerIds.length)return cleared
+  // Null marks an ambiguous plan line. Only older plans omitted caseId entirely.
+  const samples=gates.filter(g=>g.role==='QA').map(g=>({
+    gate:g,id:g.caseId===undefined?sampleCase(g.label):g.caseId
+  }))
+  const receipts=tasks.filter(t=>/留样/.test(t.name)).map(t=>({task:t,id:sampleCase(t.name)}))
+  for(const {gate,id} of samples){
+    if(!id||samples.filter(g=>g.id===id).length!==1)continue
+    const matches=receipts.filter(r=>r.id===id)
+    if(matches.length!==1)continue
+    const {done,ownerIds}=matches[0].task
+    if(done===true&&Array.isArray(ownerIds)&&ownerIds.some(k=>typeof k==='string'&&k.trim()&&qaOwnerIds.includes(k)))
+      cleared.add(gate)
+  }
+  return cleared
+}
+function byRisk(a,b){return (b.priority||0)-(a.priority||0)}
 export function deliveryView(item,pack={}){
   const inv=pack.inventory||{},observed=inv.observed||{},exp=inv.expected||{}
   const roles=item.roles||[],tasks=item.tasks||[]
@@ -28,6 +51,7 @@ export function deliveryView(item,pack={}){
   for(const f of pack.release?.facts||[])add(f.component,'部署记录')
   const gates=[]
   for(const s of services){
+    s.priority=s.check?.result==='failed'?1:0
     const receipts=(pack.release?.facts||[]).filter(r=>r.component===s.name&&r.environment==='production')
       .sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))
     const last=receipts[0]
@@ -35,13 +59,17 @@ export function deliveryView(item,pack={}){
       const state=receipts.some(r=>Date.parse(r.at)===Date.parse(last.at)&&r.state!==last.state)?'unknown':last.state
       s.production=({success:'成功',failed:'失败',rolled_back:'已回滚',pending:'未完成'})[state]||'待核实'
       s.receipt=last.at
-      if(state!=='success')gates.push({label:s.name+' 的生产部署'+s.production,via:'生产回执',hard:state==='failed'||state==='rolled_back'})
+      const priority=state==='rolled_back'?3:state==='failed'?2:0
+      s.priority=Math.max(s.priority,priority)
+      if(state!=='success')gates.push({label:s.name+' 的生产部署'+s.production,via:'生产回执',hard:priority>0,priority})
     }
-    if(s.check?.result==='failed')gates.push({label:s.name+' 的测试流水线失败',via:'Ark',hard:true})
+    if(s.check?.result==='failed')gates.push({label:s.name+' 的测试流水线失败',via:'Ark',hard:true,priority:1})
   }
+  services.sort(byRisk)
   const qa=roles.find(([role])=>/^QA$|测试负责人/i.test(role))?.[1]||[]
+  const cleared=clearedSamples(inv.gates||[],tasks,item)
   for(const g of inv.gates||[]){
-    if(g.role==='QA'&&tasks.some(t=>t.done&&/留样/.test(t.name)&&t.owners.some(n=>qa.includes(n))))continue
+    if(cleared.has(g))continue
     gates.push({...g,via:'方案第 '+g.line+' 行',owner:g.role==='QA'?qa.join('、'):''})
   }
   for(const task of tasks.filter(t=>!t.done&&/阻塞|卡点|前置条件/.test(t.name)))
@@ -50,6 +78,7 @@ export function deliveryView(item,pack={}){
     gates.push({label:s.name+' · '+s.state,via:s.check.platform,service:s.name})
   if(item.actual&&!['已完成','已上线'].includes(item.status))
     gates.unshift({label:'实际上线日期与流程状态不一致',via:'Meegle'})
+  gates.sort(byRisk)
   const configs=(inv.configs||[]).map(c=>{
     let result=''
     if(/数据源/.test(c.label)){

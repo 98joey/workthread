@@ -1,8 +1,8 @@
 // Requests live only as long as their snapshot and the relevant message.
-const packets=new Map(),matches=new Map(),pendingContext=new Map()
+const packets=new Map(),matches=new Map(),pendingContext=new Map(),componentIds=new Map()
 let contextSequence=0
 function invalidateContext(){
-  packets.clear();matches.clear()
+  packets.clear();matches.clear();componentIds.clear()
   for(const entry of pendingContext.values())clearTimeout(entry.timer)
   pendingContext.clear()
 }
@@ -28,7 +28,7 @@ function manualSuggestion(){
 }
 function contextBinding(m){
   if(m.manual)return {item:selected,why:'手动选择的当前工作'}
-  const base=resolveThread(m,letters,items,data.sprint,choices,packets)
+  const base=resolveThread(m,threadRows(),items,data.sprint,choices,packets)
   const link=choices.has(m.id)?base:artifactLink(m,base,items,packets)
   const semantic=matches.get(m.id)?.candidate
   if(!link.item&&!link.candidate&&semantic)return {...link,candidate:semantic,why:'语义相近，需核对'}
@@ -40,12 +40,16 @@ function researchTarget(m){
   if(link.item)return link.item
   if(link.options&&link.candidate?.mine&&link.candidate.todo&&m.kind!=='dm'&&currentLetter()?.id===m.id)return link.candidate
 }
+function rankingQuery(m,link){
+  const previous=link.turns?.at(-1)?.text
+  return previous?previous+' '+m.text:m.text
+}
 function resultFor(m){
   const link=contextBinding(m),key=link.item?.id
   const pack=packets.get(key)?.pack
   const route=matches.get(m.id)
-  const scores=pack&&route?.packet===pack&&route.query===m.text?route.scores:[]
-  return answerFor(m,link,data,pack,scores,pack&&route?.packet===pack?route.advice:undefined)
+  const ranked=pack&&route?.packet===pack&&route.query===rankingQuery(m,link)?route:null
+  return answerFor(m,link,data,pack,ranked?.scores,ranked?.advice)
 }
 function evidenceSummary(m,result){
   if(!result)return researchTarget(m)?button('evidence',icon('time')+'查看候选依据'+icon('next'),'ref proof'):''
@@ -66,16 +70,53 @@ function showEvidence(m){
   const control=verified?button('copyContext','复制给 Agent','plain'):button('confirmCandidate','确认关联','primary')
   modal(label,'<div class="proofs"><strong>'+esc(x.title)+'</strong>'+deliveryGlance(x)+grouped+'</div>'+split('<small>文档描述预期，提交不代表部署。</small>',control))
 }
+// Project typed facts only. UI lines can contain names, paths and arbitrary delimiters.
+function agentEvidence(item,result){
+  const pack=packets.get(item.id)?.pack||{}
+  if(!componentIds.has(item.id))componentIds.set(item.id,new Map())
+  const ids=componentIds.get(item.id)
+  function component(name){
+    if(!name)return
+    if(!ids.has(name))ids.set(name,'component-'+(ids.size+1))
+    return ids.get(name)
+  }
+  function time(at){
+    if(typeof at==='string'&&Number.isFinite(Date.parse(at)))return new Date(at).toISOString()
+  }
+  const allowed=(value,values)=>values.includes(value)?value:'unknown'
+  const environment=env=>allowed(env,['test','staging','production'])
+  const git=[],release=[]
+  for(const f of pack.git?.facts||[]){
+    const id=component(f.repo||(f.ref?.includes(' · ')?f.ref.split(' · ')[0]:undefined))
+    git.push({component:id,at:time(f.at),text:'关联提交'})
+    if(f.mr)git.push({component:id,at:time(f.mr.at),state:allowed(f.mr.state,Object.keys(mrStates)),text:'MR'})
+  }
+  for(const f of pack.release?.facts||[]){
+    const state=allowed(f.state,Object.keys(receiptStates))
+    release.push({component:component(f.component),at:time(f.at),environment:environment(f.environment),state,text:receiptStates[state]})
+  }
+  function addCheck(name,c,text){
+    release.push({component:component(name),at:time(c.checked),environment:environment(c.environment),
+      state:allowed(c.state,['version','confirmation','pipeline']),result:allowed(c.result,['success','failed']),text})
+  }
+  const checks=pack.release?.checks||[]
+  for(const c of checks)addCheck(c.repo,c,'版本核对，非部署回执')
+  for(const s of pack.inventory?.services||[])
+    if(s.check&&!checks.some(c=>c.repo===s.name))addCheck(s.name,s.check,'交付清单中的服务，关联及部署待核实')
+  const status=allowed(item.status,['待评审','待开发','开发中','研发中','测试中','已完成','已上线','已取消'])
+  const lines={git,release,meegle:[{at:time(data.updated),state:snapshotWarning(data)?'unknown':status,text:'流程快照'}],
+    docs:result.evidence.find(e=>e.key==='docs').lines.map(l=>({used:l.used,text:'文档条款，原文已省略'}))}
+  return result.evidence.filter(e=>Object.hasOwn(lines,e.key)).map(e=>({
+    source:e.key,coverage:e.status,lines:lines[e.key].map((l,i)=>({id:e.key+'-'+i,...l}))
+  }))
+}
 function copyContext(m){
   const x=binding(m).item
   if(!x)return
   const r=resultFor(m)
   const packet={version:'workthread.answer.v1',intent:r.intent,
     constraints:['只核查，不发送或执行','只能引用以下事实，不推断生产生效'],
-    evidence:r.evidence.filter(e=>e.key!=='chat').map(e=>({
-      source:e.key,coverage:e.status,lines:e.lines.map((l,i)=>({id:e.key+'-'+i,
-        text:e.key==='docs'?'有匹配的文档条款，原文已省略':e.key==='release'?l.text.split(' · ').slice(1).join(' · '):e.key==='meegle'&&i>0?'关联任务或节点，详情已省略':l.text}))
-    }))}
+    evidence:agentEvidence(x,r)}
   const text=JSON.stringify(packet,null,2)
   if(native)native.postMessage({op:'copy',text})
   else navigator.clipboard.writeText(text).then(()=>toast('已复制核查摘要'),()=>toast('剪贴板不可用'))
@@ -95,13 +136,13 @@ function updateAnswer(){
   }
 }
 function rankEvidence(m,record){
-  const packet=record.pack
-  if(!packet||matches.get(m.id)?.packet===packet&&matches.get(m.id).query===m.text)return
-  const route={packet,scores:[],query:m.text}
+  const packet=record?.pack
+  if(!packet)return
+  const query=rankingQuery(m,contextBinding(m))
+  if(matches.get(m.id)?.packet===packet&&matches.get(m.id).query===query)return
+  const route={packet,scores:[],query}
   matches.set(m.id,route)
   const texts=packet.docs.facts.map(f=>f.text)
-  const previous=contextBinding(m).turns?.at(-1)?.text
-  const query=previous?previous+' '+m.text:m.text
   const topics=['开关是否已经启用','应该联系哪一位处理','线上可以使用了吗','改动合入主干了吗','具体有哪些业务要求','工作进行到什么阶段了']
   contextRequest('rank',{query,texts:[...texts,...topics]},scores=>{
     if(matches.get(m.id)!==route||!Array.isArray(scores))return
@@ -118,7 +159,7 @@ function rankEvidence(m,record){
   })
 }
 function requestEvidence(m){
-  if(!native||m.blocked)return
+  if(!native||m.blocked||m.boundary)return
   const link=contextBinding(m),item=researchTarget(m)
   if(!link.item&&!m.sample&&!m.replay&&m.origin!=='通知'&&artifactCue.test(m.text)&&!/编号|多项/.test(link.why)){
     for(const x of items.filter(i=>i.mine&&i.todo).slice(0,2))requestItem(x)
@@ -152,21 +193,27 @@ function requestItem(item,m){
     for(const k of sources)record.pack[k]=Array.isArray(value?.[k]?.facts)?value[k]:{status:'unavailable',facts:[]}
     record.pack.inventory=value?.inventory
     updateDelivery(item)
-    const related=letters.filter(x=>!x.blocked&&researchTarget(x)?.id===item.id)
+    const related=threadRows().filter(x=>!x.boundary&&!x.blocked&&researchTarget(x)?.id===item.id)
     if(page==='回答'&&!currentLetter()&&selected.id===item.id)related.push(manualMessage())
     const after=active&&binding(active)
+    // The last reply can disambiguate a different packet which arrived first.
+    if(after?.item&&before.item!==after.item&&after.item!==item)related.push(active)
     if(active&&(before.item!==after.item||before.candidate!==after.candidate||before.why!==after.why)&&['现在','回答'].includes(page)&&
         !dialog.open&&document.activeElement!==$('mailDraft'))render()
-    for(const x of related)if(contextBinding(x).item)rankEvidence(x,record)
+    for(const x of related){
+      const linked=contextBinding(x).item
+      if(linked)rankEvidence(x,packets.get(linked.id))
+    }
     if(related.some(x=>visibleMessage()?.id===x.id))updateAnswer()
   })
 }
 function researchInbox(){
   if(!native||!data)return
-  const active=new Set(letters.filter(x=>!x.blocked).map(x=>x.id))
+  const live=threadRows().filter(x=>!x.boundary&&!x.blocked)
+  const active=new Set(live.map(x=>x.id))
   if(visibleMessage()?.manual)active.add(visibleMessage().id)
   for(const id of matches.keys())if(!active.has(id))matches.delete(id)
-  const batch=[visibleMessage(),...letters.filter(x=>!x.replay&&!x.sample)].filter(Boolean)
+  const batch=[visibleMessage(),...live.filter(x=>!x.replay&&!x.sample)].filter(Boolean)
   const seen=new Set()
   for(const m of batch){
     if(!seen.has(m.id))requestEvidence(m)

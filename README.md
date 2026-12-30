@@ -4,6 +4,8 @@
 
 一个个人研发工作台。[Mac 应用](desktop/README.md) 提供只读 Meegle 同步、继续工作、拟稿和交接。根页面为独立的交互原型。当同事在飞书追问「这个开关已经生效了吗」，工作台会结合会话、需求文档、Meegle 流程、提交和可核实的部署记录拟稿。配置实际生效仍需另行核实。见[回答的查证机制](docs/answer.md)。
 
+在同一台 Mac 上也可通过 [Chrome 工作台](http://127.0.0.1:19375/) 使用五个入口。参见[本机 Web 安装与数据边界](docs/web.md)。
+
 ## 接手项目
 
 从[工作交接](docs/handoff.md)了解当前进度、已定方向和下一项验证。按需查看[产品设计](docs/product.md)、[技术方案](docs/architecture.md)、[社区调研](docs/research/community.md)和 [SuperAgent 与多工具调研](docs/research/superagent.md)。

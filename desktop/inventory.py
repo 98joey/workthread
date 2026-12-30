@@ -1,4 +1,5 @@
 """Build a bounded delivery inventory from a unique local plan. No plan is executable."""
+from collections import Counter
 import datetime as dt
 import json
 import os
@@ -17,6 +18,7 @@ else:
 _ID = r'(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})'
 _SKIP = re.compile(r'不改|无需(?:修改|发布|部署)|不涉及|零改动|不发版|无需发版|已取消')
 _UNSAFE = re.compile(r'https?://|@|[a-zA-Z0-9_-]{28}|密码|口令|token|secret|密钥|bearer', re.I)
+_CASE = re.compile(r'(?<![a-z0-9_])case\s*([0-9]+)(?![a-z0-9_]|\s*[.,，、/~-]\s*[0-9])', re.I)
 
 
 def now():
@@ -41,7 +43,8 @@ def _code(line):
 
 
 def parse(plan, declared):
-    steps, configs, services, gates = [], [], {}, []
+    steps, configs, services, gates = [], [], {}, {}
+    sample_cases = Counter()
     inputs = {key: [] for key in ('existing','create','keys','forms','pages','fields','hidden')}
     order = matrix = False
     environment = ''
@@ -59,19 +62,21 @@ def parse(plan, declared):
             if _UNSAFE.search(title) or _SKIP.search(title):
                 continue
             steps.append(dict(label=title,line=n))
-            if re.search(r'QA.*留样|留样.*QA', line, re.I) and '前端' in line:
-                case = re.search(r'Case\s*\d+',line,re.I)
-                gates.append(dict(label='切换测试前端前，确认 QA 已锁定历史留样单'+
-                                  ('（'+case[0]+'）' if case else ''),line=n,role='QA'))
-            elif re.search('阻塞|前置条件|必须先|未.+禁止',line):
-                gates.append(dict(label=title,line=n))
-        if '留样' in line and 'QA' in line and '前端' in line and re.search('禁止|前置红线',line):
-            case = re.search(r'Case\s*\d+',line,re.I)
-            gates.append(dict(label='切换测试前端前，确认 QA 已锁定历史留样单'+
-                              ('（'+case[0]+'）' if case else ''),line=n,role='QA'))
+        if ('留样' in line and 'qa' in line.lower() and '前端' in line and
+                (entry or re.search('禁止|前置红线',line))):
+            # Distinct instructions may share a display label, especially without a Case.
+            if ('QA',line) not in gates:
+                cases = _CASE.findall(line)
+                sample_cases.update(cases)
+                names = '、'.join('Case '+c for c in cases[:2])+('…' if len(cases)>2 else '')
+                suffix = '（'+names+'）' if names else ''
+                gates['QA',line] = dict(label='切换测试前端前，确认 QA 已锁定历史留样单'+suffix,
+                                        line=n,role='QA',caseId=cases[0] if len(cases)==1 else None)
+        elif entry and re.search('阻塞|前置条件|必须先|未.+禁止',line):
+            gates.setdefault(title,dict(label=title,line=n))
         explicit = re.match(r'^(?:[-+]>? )?(?:阻塞项|前置条件|发布前提)[：:] *(.{2,90})$',line)
         if explicit and not _UNSAFE.search(line) and not re.search('已解除|无阻塞|已完成|无需|已取消',line):
-            gates.append(dict(label=explicit[1],line=n))
+            gates.setdefault(explicit[1],dict(label=explicit[1],line=n))
         cells = [c.strip() for c in line.strip('|').split('|')] if line.startswith('|') else []
         if cells and len(cells)>=4 and re.match(r'模块[一二三四五六七八九十\d]+[：:]', cells[0]):
             title = re.split('[：:]',cells[0],1)[1]
@@ -121,10 +126,11 @@ def parse(plan, declared):
     for k,v in inputs.items():
         if isinstance(v,list):
             inputs[k]=list(dict.fromkeys(v))[:36]
-    gates=list({g['label']:g for g in reversed(gates)}.values())[::-1]
-    if any('Case' in g['label'] and g.get('role')=='QA' for g in gates):
-        gates=[g for g in gates if g.get('role')!='QA' or 'Case' in g['label']]
-    return dict(steps=steps[:20],gates=gates[:8],configs=configs[:16],environment=environment,
+    # Count all distinct instructions before the display limit.
+    for gate in gates.values():
+        if gate.get('caseId') and sample_cases[gate['caseId']]!=1:
+            gate['caseId'] = None
+    return dict(steps=steps[:20],gates=list(gates.values())[:8],configs=configs[:16],environment=environment,
                 declared=services),inputs
 
 

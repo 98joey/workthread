@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
 import {deliveryView} from './delivery.mjs'
 import {answerFor} from './context.mjs'
 
@@ -39,12 +41,78 @@ test('生产回滚高于计划，时间相同有冲突时不计入成功覆盖',
   assert.equal(d.completed,0)
   assert.equal(deliveryView(x,{...pack,release:{facts:[event,{...event,state:'failed'}]}}).completed,0)
 })
-test('同名服务去重，普通任务完成不能解除留样条件',()=>{
+test('同名服务去重，历史快照缺少 Case 或人员 ID 时保留留样条件',()=>{
   const view=deliveryView({...x,apps:['cart-api','tax-worker'],tasks:[{name:'联调',owners:['小周'],done:true}]},pack)
   assert.equal(view.services.length,3)
   assert.match(view.next,/留样/)
-  const ready=deliveryView({...x,tasks:[{name:'确认历史留样',owners:['小周'],done:true}]},pack)
-  assert.doesNotMatch(ready.next,/留样/)
+  const legacy=deliveryView({...x,tasks:[{name:'确认历史留样',owners:['小周'],done:true}]},pack)
+  assert.match(legacy.next,/留样/)
+})
+const sample={name:'确认历史留样 case2',owners:['小周'],ownerIds:['qa-1'],done:true}
+const sampleGate=caseId=>({label:'确认 QA 留样（Case '+caseId+'）',role:'QA',caseId,line:5})
+function remaining(tasks,gates=[sampleGate('2')],qaOwnerIds=['qa-1']){
+  return deliveryView({...x,tasks,qaOwnerIds},{inventory:{gates}}).gates.map(g=>g.label)
+}
+test('唯一完成回执只解除精确 Case，身份以 QA ID 交集为准',()=>{
+  const other=sampleGate('20')
+  assert.deepEqual(remaining([{...sample,owners:['改名'],ownerIds:['dev','qa-1']}],
+    [sampleGate('2'),other],['qa-2','qa-1']),[other.label])
+  for(const task of [{...sample,done:false},{...sample,ownerIds:['qa-2']},{...sample,ownerIds:undefined},
+    ...['留样','留样 Case 20','Case 02 留样','留样 ShowCase 2','留样 Case 2a','留样 Case 2.1',
+        'Case 2、3 留样','Case 2 和 Case 20 留样','联调 Case 2'].map(name=>({...sample,name}))])
+    assert.equal(remaining([task]).length,1,task.name)
+  assert.equal(remaining([sample],[sampleGate('2')],null).length,1)
+  assert.equal(remaining([{...sample,ownerIds:['']}],[sampleGate('2')],['']).length,1)
+  assert.equal(remaining([sample],inv.gates).length,1)
+  const numbered={role:'QA',label:'Case 2 留样',line:5}
+  assert.deepEqual(remaining([sample],[numbered]),[])
+  assert.equal(remaining([sample],[{...numbered,caseId:null}]).length,1)
+  const partial={...x,tasks:[sample],qaOwnerIds:sample.ownerIds,workflowIncomplete:true}
+  assert.equal(deliveryView(partial,{inventory:{gates:[numbered]}}).gates.length,1)
+  assert.equal(remaining([sample,sample]).length,1)
+  assert.equal(remaining([sample],[sampleGate('2'),sampleGate('2')]).length,2)
+})
+const ui=readFileSync(new URL('./delivery-ui.js',import.meta.url),'utf8')
+test('已编号用例完成后，无编号留样仍需核实并进入简报',()=>{
+  const item={...x,qaOwnerIds:['qa-1'],tasks:[{...sample,name:'Case 8 留样'}]}
+  const gates=[{...sampleGate('8'),line:2},{...inv.gates[0],line:4,caseId:null}]
+  const pack={inventory:{gates}}
+  const d=deliveryView(item,pack)
+  assert.deepEqual(d.gates.map(g=>g.line),[4])
+  assert.equal(d.next,gates[1].label)
+  const lines=runInNewContext(ui+'\nhandoffDelivery(item)',{item,deliveryView,packets:new Map([[item.id,{pack}]])})
+  assert.equal(lines[0],'待核对 · '+gates[1].label)
+})
+test('交付和交接先列回滚与失败，再列日期冲突、待确认和方案',()=>{
+  const item={...x,actual:'2026-05-02'}
+  const services=[...inv.services,{name:'bad-test',check:{state:'pipeline',environment:'test',result:'failed'}},{name:'bad-prod'}]
+  const facts=[['shop-ui','pending'],['bad-prod','failed'],['cart-api','rolled_back']].map(([component,state])=>
+    ({environment:'production',component,state,at:'2026-05-02T08:00:00Z'}))
+  const evidence={inventory:{...inv,services},release:{facts}}
+  const d=deliveryView(item,evidence)
+  assert.match(d.next,/已回滚/)
+  assert.deepEqual(d.gates.slice(0,3).map(g=>g.hard),[true,true,true])
+  assert.match(d.gates[3].label,/日期/)
+  assert.deepEqual(d.services.map(s=>s.name),['cart-api','bad-prod','bad-test','shop-ui'])
+  const lines=runInNewContext(ui+'\nhandoffDelivery(item)',{item,deliveryView,packets:new Map([[item.id,{pack:evidence}]])})
+  assert.match(lines[0],/回滚.*生产部署失败.*测试流水线失败/)
+  assert.match(lines[1],/日期.*未完成.*留样/)
+  assert.match(lines[2],/^cart-api · 生产记录已回滚 · 测试流水线成功/)
+  const recovery={...facts[2],state:'success',at:'2026-05-03T08:00:00Z'}
+  const recovered=deliveryView(item,{...evidence,release:{facts:[...facts,recovery]}})
+  assert.match(recovered.next,/bad-prod.*失败/)
+  assert.equal(recovered.completed,1)
+  assert.ok(!recovered.gates.some(g=>g.label.includes('回滚')))
+})
+test('非当前需求回执也刷新确认页，未安装刷新函数时可用',()=>{
+  const scope={selected:x,dialog:{querySelector:()=>null},item:{id:'other'},packets:new Map(),deliveryView}
+  const update=runInNewContext(ui+'\nupdateDelivery',scope)
+  update(scope.item)
+  let calls=0
+  scope.refreshIssues=()=>calls++
+  scope.packets.set(scope.item.id,{pack})
+  update(scope.item)
+  assert.equal(calls,1)
 })
 test('无方案时保留用户待办，不捏造顺序和部署结果',()=>{
   const d=deliveryView(x)

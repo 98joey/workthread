@@ -108,12 +108,12 @@ export function reader(notify,store,ctx,push){
       if(!same)seen.clear()
       const parsed=rows.map(n=>bubble(chat,n))
       if(!same)box.returnTo(chat.id,parsed,prefs)
-      if(box.needsRecovery(chat.id))box.recover(chat.id,parsed,prefs)
+      const recovered=box.needsRecovery(chat.id)&&box.recover(chat.id,parsed,prefs)
       for(const [i,m] of parsed.entries()){
         if(!m)continue
         const old=seen.get(m.row)
         if(old!==undefined && old!==fingerprint(m.text))box.stale(m.id,m.row)
-        if(same&&index>=0&&i>index&&old===undefined)box.ingest(m,prefs)
+        if(!recovered&&same&&index>=0&&i>index&&old===undefined)box.ingest(m,prefs)
         seen.set(m.row,fingerprint(m.text))
       }
       while(seen.size>180)seen.delete(seen.keys().next().value)

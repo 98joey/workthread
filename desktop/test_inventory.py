@@ -47,10 +47,38 @@ class Inventory(unittest.TestCase):
         self.assertEqual(view['configs'][0]['change'],'增加币种参数')
         self.assertEqual(len(view['steps']),3)
         self.assertIn('Case 2',view['gates'][0]['label'])
+        self.assertEqual(view['gates'][0]['caseId'],'2')
         self.assertEqual(targets['forms'],[2201,2202,2203])
         self.assertEqual(targets['baseline'],2)
         self.assertEqual(len(targets['hidden']),1)
         self.assertNotIn('a'*32,str(view))
+
+    def test_qa_sample_case_must_be_unambiguous(self):
+        plan="""# 发布顺序
+1. QA 留样 case2 前禁止切换前端
+2. QA 留样后切换前端：Case 20
+3. QA 留样后切换前端
+4. QA 留样后切换前端：Case 3 和 Case 4
+### 其他
+前置红线 QA 留样 CASE 05 后才能切换前端
+"""
+        gates=inv.parse(plan,set())[0]['gates']
+        self.assertEqual([(g['line'],g['caseId']) for g in gates],
+                         [(2,'2'),(3,'20'),(4,None),(5,None),(7,'05')])
+        self.assertIn('Case 4',gates[3]['label'])
+        duplicate=inv.parse(plan+'前置红线 QA 留样 Case 2 后才能切换前端',set())[0]['gates']
+        self.assertIsNone(duplicate[0]['caseId'])
+        for token in ('ShowCase 2','Case 2a','Case 2.1','Case 2、3'):
+            gate=inv.parse('前置红线 QA 留样后切换前端 '+token,set())[0]['gates'][0]
+            self.assertIsNone(gate['caseId'],token)
+
+    def test_numbered_sample_does_not_hide_an_unnumbered_requirement(self):
+        lines=['# 发布顺序', '1. QA 留样后切换前端：Case 8', '',
+               '前置红线：QA 未留样禁止切换前端']
+        gates=inv.parse('\n'.join(lines),set())[0]['gates']
+        self.assertEqual([(g['caseId'],g['line']) for g in gates],[('8',2),(None,4)])
+        lines.extend([lines[-1],'前置红线：QA 未完成另一批留样禁止切换前端'])
+        self.assertEqual([g['line'] for g in inv.parse('\n'.join(lines),set())[0]['gates']],[2,4,6])
 
     def test_no_guess_from_order_or_ambiguous_plan(self):
         self.assertEqual(inv.parse('# 说明\n1. 用户界面\n2. 登录',set())[0]['steps'],[])

@@ -36,10 +36,12 @@ export function desktop(push){
       const rows=envelope(box,session,threadFor)
       const active=new Set(rows.map(m=>m.thread))
       for(const [key,value] of threads)if(!active.has(value))threads.delete(key)
-      const signature=JSON.stringify([scope,!!box,rows])
+      // Bounded displacement IDs distinguish capacity pressure from explicit removal.
+      const evicted=(box?.evicted?.()||[]).map(id=>session+'/'+id)
+      const signature=JSON.stringify([scope,!!box,rows,evicted])
       if(signature===hash&&Date.now()-last<(success?30000:10000))return
       hash=signature;last=Date.now()
-      latest={type:'inbox',scope,live:!!box,rows}
+      latest={type:'inbox',scope,live:!!box,rows,evicted}
       send()
     }
   }

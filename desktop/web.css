@@ -1,0 +1,12 @@
+.shared #connection[hidden]{display:none}
+.shared #connection{position:fixed;z-index:5;top:14px;left:50%;transform:translateX(-50%);padding:8px 16px;background:var(--paper);color:var(--amber);box-shadow:0 4px 22px #0002;border:1px solid var(--edge);border-radius:30px}
+.shared .waiting{color:var(--sub);margin:14vh auto;text-align:center}
+.shared main{min-width:0}
+.shared textarea,.shared input{caret-color:var(--blue)}
+.shared :focus-visible{outline-offset:3px}
+.shared aside{background:linear-gradient(145deg,color-mix(in srgb,var(--selected) 45%,var(--rail)),var(--rail) 62%);border-right:1px solid var(--edge)}
+.shared .card{box-shadow:0 2px 5px #121a3004,0 8px 28px #19395805}
+.shared .brand{letter-spacing:-.6px}
+@media(min-width:871px){.shared aside{padding-top:34px}.shared .brand{margin-bottom:32px}}
+@media(max-width:870px){.shared aside{scrollbar-width:none;border-bottom:1px solid var(--edge)}}
+@media(prefers-reduced-motion:no-preference){.shared .card button{transition:background-color .14s ease,transform .14s ease}.shared .card button:active{transition-duration:55ms}}

@@ -39,13 +39,16 @@ def _tool(name,args,timeout):
                           check=True).stdout.decode()
 
 
-def _page(base,path):
+def _page(base,path,deadline):
     # Do not start a browser if the user closed it.
     if subprocess.run(['/usr/bin/pgrep','-ix','ego lite'],stdout=subprocess.DEVNULL,
                       stderr=subprocess.DEVNULL,timeout=2).returncode:
         return None
+    remaining=deadline-time.monotonic()
+    if remaining<=0:
+        return None
     raw=_tool('ego-ops',['eval',base+path,'--fn-file',str(Path(__file__).with_name('fx.js')),
-                         '--wait-ms','350'],14)
+                         '--wait-ms','350'],min(14,remaining))
     output=json.loads(raw)
     if output.get('url','').rstrip('/')!=base+path or output.get('ok') is not True:
         return None
@@ -54,14 +57,17 @@ def _page(base,path):
 
 
 def _fx(link,profile,entry):
+    # Both pages share the remaining allowance after discovery and dependency checks.
+    deadline=time.monotonic()+24
     base=profile['fxOrigin']
     app=entry['id']
     if not re.fullmatch(r'https://[a-z0-9.-]+',base) or not re.fullmatch('[0-9]{1,12}',app):
         return None
     origin=reverse._origin(link['repo'],time.monotonic()+2)
-    if not origin or '/'.join(origin)!=entry.get('repository'):
+    if (not origin or '/'.join(origin)!=entry.get('repository')
+            or (link.get('project') and link['project'][:2]!=origin)):
         return None
-    page=_page(base,'/app/'+app+'/overview')
+    page=_page(base,'/app/'+app+'/overview',deadline)
     if not page or page.get('repository')!=entry['repository'] or page.get('app')!=app:
         return None
     mr=link.get('mr',{})
@@ -71,7 +77,7 @@ def _fx(link,profile,entry):
     if len(paths)!=1:
         return None
     path=paths.pop()
-    detail=_page(base,path)
+    detail=_page(base,path,deadline)
     if not detail or detail.get('app')!=app or target not in detail.get('branches',[]):
         return None
     version=detail['version']
@@ -101,16 +107,26 @@ def _ark(link):
     if 'CommitId' not in text.partition('\n')[0]:
         return None
     accepted=set(mr.get('versions',[link['sha']]))
-    versions={}
+    # A pipeline names only the artifact. Check every observed binding before
+    # filtering by our commit, otherwise a reused version can look unique.
+    bindings={}
+    successful=set()
     for line in text.splitlines()[1:]:
         parts=line.split()
-        if (len(parts)<4 or parts[1]!='成功' or parts[2]!=branch
+        if (len(parts)<4 or parts[2]!=branch
                 or not re.fullmatch('[A-Za-z0-9._-]{1,75}',parts[0])):
             continue
-        commit=parts[3]
+        bindings.setdefault(parts[0],set()).add(parts[3])
+        if parts[1]=='成功':
+            successful.add(parts[0])
+    versions={}
+    for version,commits in bindings.items():
+        if version not in successful or len(commits)!=1:
+            continue
+        commit=next(iter(commits))
         if commit in accepted or (link.get('verified') and re.fullmatch('[0-9a-f]{8,39}',commit)
                                   and link['sha'].startswith(commit)):
-            versions.setdefault(parts[0],set()).add(commit)
+            versions[version]=commit
     if not versions:
         return None
     found=dict(platform='Ark',environment='unknown',state='version',
@@ -123,9 +139,7 @@ def _ark(link):
                 if len(cols)<7 or cols[-2] not in versions or not cols[0].isdigit():
                     continue
                 version=cols[-2]
-                if len(versions[version])!=1:
-                    return None
-                commit=next(iter(versions[version]))
+                commit=versions[version]
                 if commit not in accepted:
                     origin=reverse._origin(link['repo'],time.monotonic()+2)
                     if not origin:
@@ -144,7 +158,7 @@ def _ark(link):
                 return found
     except (OSError,subprocess.SubprocessError):
         pass
-    full=[v for v,commits in versions.items() if len(commits)==1 and commits<=accepted]
+    full=[v for v,commit in versions.items() if commit in accepted]
     return dict(found,version=full[0]) if len(full)==1 else None
 
 
@@ -155,6 +169,6 @@ def lookup(link,profile):
     if profile.get('default')=='ark':
         host=site(profile)
         origin=reverse._origin(link['repo'],time.monotonic()+2)
-        if origin and host and origin[0]==host:
+        if origin and host and origin[0]==host and (not link.get('project') or link['project'][:2]==origin):
             return _ark(link)
     return None

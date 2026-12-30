@@ -75,6 +75,36 @@ class Reverse(unittest.TestCase):
             refs.append(('feat/12345678',MERGE,AT))
             self.assertFalse(reverse.direct_links(ITEM, PERIOD, [self.repo], time.monotonic()+2))
 
+    def test_all_sources_share_a_budget_and_only_exact_links_coalesce(self):
+        snap=dict(items=[ITEM],period=PERIOD)
+        plan=dict(repo=self.repo,branch=BRANCH,sha=HEAD)
+        other=dict(plan,repo=self.root/'another')
+        mr=reverse._mr(MR,3,BRANCH,HEAD,ITEM,[ITEM])
+        project=('git.invalid','group/demo',3)
+        with patch.object(reverse,'local_links',return_value=[plan]) as local, \
+             patch.object(reverse,'direct_links',return_value=[dict(plan),other]) as direct, \
+             patch.object(reverse,'mr_links',return_value=[dict(plan,mr=mr,project=project),
+                         dict(other,branch='feat/other',sha=MERGE,mr=mr)]) as personal, \
+             patch.object(reverse,'enrich') as enrich:
+            start=time.monotonic()
+            links=reverse.discover(ITEM,snap,[],repos=set())
+        self.assertEqual(len(links),3)
+        self.assertEqual((links[0]['mr'],links[0]['project']),(mr,project))
+        self.assertEqual(enrich.call_args.args[0],[other])
+        for source,index,seconds in ((local,4,10),(direct,3,3),(personal,4,10),(enrich,3,17)):
+            self.assertLessEqual(source.call_args.args[index]-start,seconds+0.1)
+
+    def test_discovery_failure_isolated_and_personal_lookup_only_for_mine(self):
+        link=dict(repo=self.repo,branch=BRANCH,sha=HEAD)
+        with patch.object(reverse,'local_links',side_effect=TimeoutError), \
+             patch.object(reverse,'direct_links',return_value=[link]), \
+             patch.object(reverse,'mr_links',side_effect=OSError) as personal, \
+             patch.object(reverse,'enrich',side_effect=TimeoutError):
+            for mine in (True,False):
+                item=dict(ITEM,mine=mine)
+                self.assertEqual(reverse.discover(item,dict(items=[item],period=PERIOD),[],repos=set()),[link])
+            personal.assert_called_once()
+
     def test_mr_requires_exact_project_branch_and_sha(self):
         def verify(**changes):
             return reverse._mr(dict(MR,**changes),3,BRANCH,HEAD,ITEM,[ITEM])
@@ -125,3 +155,19 @@ class Reverse(unittest.TestCase):
             result=platforms.lookup(row,PROFILE)
             self.assertEqual((result['state'],result['environment']),('pipeline','test'))
             self.assertIsNone(platforms.lookup(row,PROFILE))
+
+    def test_ark_reused_version_is_neither_a_pipeline_match_nor_a_version(self):
+        link=dict(repo=self.repo,sha=HEAD,branch=BRANCH,verified=True)
+        header='Version Status Branch CommitId\n'
+        pipeline='ID 发布制品\n7 demo test 2025-01-02 12:00 v1 successful_end'
+        for sha in (HEAD, HEAD[:8]):
+            good=f'v1 成功 {BRANCH} {sha}'
+            for status in ('成功','失败'):
+                bad=f'v1 {status} {BRANCH} {MERGE}'
+                for rows in ([good,bad],[bad,good]):
+                    with patch.object(platforms,'_tool',side_effect=[header+'\n'.join(rows),pipeline]) as run:
+                        self.assertIsNone(platforms._ark(link))
+                        run.assert_called_once()
+        rows=[f'v1 成功 {BRANCH} {HEAD}']*2+[f'v1 成功 feat/other {MERGE}']
+        with patch.object(platforms,'_tool',side_effect=[header+'\n'.join(rows),pipeline]):
+            self.assertEqual(platforms._ark(link)['result'],'success')

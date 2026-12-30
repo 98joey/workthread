@@ -2,6 +2,11 @@
 function deliveryFor(x){
   return deliveryView(x,packets.get(x.id)?.pack)
 }
+function serviceStates(s){
+  if(!s.production)return [s.state]
+  const production='生产记录'+s.production
+  return s.priority>1?[production,s.state]:[s.state,production]
+}
 function deliveryGlance(x){
   const record=packets.get(x.id),d=deliveryFor(x)
   const title=d.gates[0]?.hard?'阻塞项':d.gates.length?'待核对':'下一步'
@@ -23,16 +28,18 @@ function deliverySheet(x,tab='进展'){
   const top='<div class="deliveryTitle"><small>'+esc(x.title)+'</small><h2>'+esc(d.next)+'</h2><p>'+esc(why||d.overview||'按已找到的交付依据整理')+'</p></div>'
   const blockers=d.gates.slice(1).filter(g=>!g.service).map(g=>line(g.label,g.hard?'阻塞':'待核实',[g.owner?'可联系 '+g.owner:'',g.via].filter(Boolean).join(' · '),'danger')).join('')
   const services=d.services.map(s=>{
-    const proof=[s.check?.platform,s.check?.day,s.check?.version,s.branch,s.mr&&'MR !'+s.mr.iid+' → '+s.mr.target,
+    const [primary,secondary]=serviceStates(s)
+    const proof=[secondary,s.check?.platform,s.check?.day,s.check?.version,s.branch,s.mr&&'MR !'+s.mr.iid+' → '+s.mr.target,
       s.candidate?'相关提交 '+s.matched+' · 分支头 '+s.sha:s.sha,s.via||source(s.line),
-      s.production?'生产记录 '+s.production+' · '+sourceTime(s.receipt):''].filter(Boolean)
-    return line(s.name,s.state,proof.join(' · '),s.check?.result==='success'?'good':s.check?.state==='confirmation'?'danger':'')
+      s.production?'生产回执 '+sourceTime(s.receipt):''].filter(Boolean)
+    const tone=s.priority||s.check?.state==='confirmation'?'danger':s.check?.result==='success'?'good':''
+    return line(s.name,primary,proof.join(' · '),tone)
   }).join('')
   const configs=d.configs.map(c=>line(c.label,c.action,[c.scope,c.change,c.result?'测试 · '+c.result:'待核对平台',source(c.line)].filter(Boolean).join(' · '))).join('')
   const order=d.steps.map((s,i)=>'<li><span>'+(i+1)+'</span><strong>'+esc(s.label)+'</strong><small>第 '+s.line+' 行</small></li>').join('')
   const team=d.tasks.map(t=>line(t.name,names(t.owners),[t.stage,t.done?'已完成':'未完成'].filter(Boolean).join(' · '))).join('')+
      d.roles.map(([role,owners])=>line(role,names(owners),'')).join('')
-  const notes=[when,d.limited?'服务较多，部分版本待查':'',d.services.length?'已找到 '+d.services.length+' 个服务，生产成功回执覆盖 '+d.completed+' 个':'未取得完整服务清单',
+  const notes=[when,x.workflowIncomplete?'分工记录不完整':'',d.limited?'服务较多，部分版本待查':'',d.services.length?'已找到 '+d.services.length+' 个服务，生产成功回执覆盖 '+d.completed+' 个':'未取得完整服务清单',
     record?.pack?.docs?.status==='unavailable'?'需求文档暂不可读':''].filter(Boolean).join(' · ')
   const panels={
     进展:(blockers?block('其他待核对项',blockers,''):'')+block('涉及的服务',services,'尚未核实服务清单。'),
@@ -79,11 +86,14 @@ function updateDelivery(x){
     body.outerHTML=deliverySheet(x,body.dataset.tab)
     dialog.scrollTop=offset
   }
+  if(typeof refreshIssues==='function')refreshIssues()
 }
 function handoffDelivery(x){
   const d=deliveryFor(x)
-  return [d.gates.length?'待核对 · '+d.gates.map(g=>g.label).join('，'):'',
-    ...d.services.map(s=>s.name+' · '+s.state+(s.production?' · 生产记录'+s.production:'')),
+  const blockers=d.gates.filter(g=>g.hard),pending=d.gates.filter(g=>!g.hard)
+  return [blockers.length?'阻塞 · '+blockers.map(g=>g.label).join('，'):'',
+    pending.length?'待核对 · '+pending.map(g=>g.label).join('，'):'',
+    ...d.services.map(s=>[s.name,...serviceStates(s)].join(' · ')),
     d.steps.length?'计划顺序 · '+d.steps.map(s=>s.label).join(' → '):'',
     ...d.configs.map(c=>c.label+' · '+(c.result?'测试 · '+c.result:'待核对')),
     '仍需核实生产版本与配置生效范围'].filter(Boolean)

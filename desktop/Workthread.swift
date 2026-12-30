@@ -8,7 +8,14 @@ final class Workthread: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
         .appendingPathComponent("Library/Application Support/Workthread", isDirectory: true)
     var snapshot: URL { home.appendingPathComponent("latest.json") }
     var resources: URL { Bundle.main.resourceURL! }
+    lazy var shared:Bool = {
+        let agent=FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/LaunchAgents/local.workthread.web.plist")
+        return !check && FileManager.default.fileExists(atPath:agent.path)
+    }()
+    let endpoint = URL(string:"http://127.0.0.1:19375/")!
     var currentKey = ""
+    var currentCycle = ""
     var running = false
     private var received = Set<String>()
     private var lastRefresh = Date.distantPast
@@ -62,15 +69,17 @@ final class Workthread: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
         menu("编辑",[("撤销",Selector(("undo:")),"z"),("剪切",#selector(NSText.cut(_:)),"x"),("复制",#selector(NSText.copy(_:)),"c"),("粘贴",#selector(NSText.paste(_:)),"v"),("全选",#selector(NSText.selectAll(_:)),"a")])
         menu("窗口",[("最小化",#selector(NSWindow.performMiniaturize(_:)),"m"),("关闭",#selector(NSWindow.performClose(_:)),"w")])
         if !check {
-            inbox.accept={ [weak self] account,rows,live in
-                guard let self=self,self.currentKey=="workthread-"+account else{return}
-                self.web.callAsyncJavaScript("window.incoming(rows,live)",arguments:["rows":rows,"live":live],in:nil,in:.page,completionHandler:nil)
-                self.refreshForNewMail(rows)
+            if !shared {
+                inbox.accept={ [weak self] account,rows,live,evicted in
+                    guard let self=self,self.currentKey=="workthread-"+account else{return}
+                    self.web.callAsyncJavaScript("window.incoming(rows,live,evicted)",arguments:["rows":rows,"live":live,"evicted":evicted as Any? ?? NSNull()],in:nil,in:.page,completionHandler:nil)
+                    self.refreshForNewMail(rows)
+                }
+                inbox.failed={ [weak self] in DispatchQueue.main.async{
+                    self?.web.evaluateJavaScript("window.bridgeFailure?.()")
+                }}
+                if FileManager.default.fileExists(atPath:home.appendingPathComponent("pair.json").path){inbox.start()}
             }
-            inbox.failed={ [weak self] in DispatchQueue.main.async{
-                self?.web.evaluateJavaScript("window.bridgeFailure?.()")
-            }}
-            if FileManager.default.fileExists(atPath:home.appendingPathComponent("pair.json").path){inbox.start()}
             if CommandLine.arguments.contains("--background") {
                 window.orderBack(nil)
             } else {
@@ -78,15 +87,25 @@ final class Workthread: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
                 NSApp.activate(ignoringOtherApps:true)
             }
         }
+        if shared {
+            web.load(URLRequest(url:endpoint))
+            return
+        }
         let html = try! String(contentsOf:resources.appendingPathComponent("index.html"),encoding:.utf8)
         web.loadHTMLString(html, baseURL:nil)
         if check { DispatchQueue.main.asyncAfter(deadline:.now()+16){exit(2)} }
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool{true}
     func webView(_ view:WKWebView, decidePolicyFor action:WKNavigationAction, decisionHandler:@escaping (WKNavigationActionPolicy)->Void) {
-        decisionHandler(action.request.url?.absoluteString=="about:blank" ? .allow : .cancel)
+        decisionHandler((shared ? action.request.url==endpoint : action.request.url?.absoluteString=="about:blank") ? .allow : .cancel)
+    }
+    func webView(_ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if shared {
+            DispatchQueue.main.asyncAfter(deadline:.now()+2){view.load(URLRequest(url:self.endpoint))}
+        }
     }
     func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
+        if shared {return}
         if !loadData(true) { sync();return }
         if check {
             view.evaluateJavaScript("document.querySelectorAll('.hero').length===1 && document.querySelectorAll('.step').length>0 && document.getElementById('draft').value.length>0") { value,error in
@@ -97,13 +116,18 @@ final class Workthread: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
             sync()
         }
     }
-    func loadData(_ first:Bool)->Bool {
+    func loadData(_ first:Bool, selection:(String,String)? = nil)->Bool {
+        let requested = selection ?? (String(currentKey.dropFirst("workthread-".count)),currentCycle)
         guard let data = try? Data(contentsOf:snapshot),
-              let obj = try? JSONSerialization.jsonObject(with:data) as? [String:Any],
-              let account = obj["account"] as? String,account.range(of:"^[a-f0-9]{24}$",options:.regularExpression) != nil else { return false }
+              let raw = try? JSONSerialization.jsonObject(with:data) as? [String:Any],
+              let choices = Iterations(raw),
+              let obj = choices.view(account:requested.0,cycle:requested.1,explicit:selection != nil),
+              let account = obj["account"] as? String else { return false }
         let key="workthread-"+account
         let initPage = first || key != currentKey
+        if initPage { received.removeAll() }
         currentKey=key
+        currentCycle=obj["cycleId"] as? String ?? ""
         var saved:Any = NSNull()
         if let bytes=try? Data(contentsOf:home.appendingPathComponent(key+".json")),
            let value=try? JSONSerialization.jsonObject(with:bytes) as? [String:Any] {saved=value}
@@ -133,8 +157,15 @@ final class Workthread: NSObject, NSApplicationDelegate, WKScriptMessageHandler,
     }
     func userContentController(_ userContentController:WKUserContentController,didReceive message:WKScriptMessage){
         guard message.frameInfo.isMainFrame, let body=message.body as? [String:Any] else {return}
+        if shared && !["open","copy"].contains(body["op"] as? String ?? "") {return}
         switch body["op"] as? String {
         case "research","rank","advise":answerRequest(body)
+        case "scope":
+            guard !running, let space=body["account"] as? String, let cycle=body["cycleId"] as? String,
+                  loadData(false,selection:(space,cycle)) else {
+                web.evaluateJavaScript("toast('迭代范围正在更新，请稍后重试')")
+                return
+            }
         case "sync":sync()
         case "open":
             guard let raw=body["url"] as? String,

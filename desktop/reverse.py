@@ -3,6 +3,7 @@ import datetime as dt
 import re
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from difflib import SequenceMatcher
 from urllib.parse import quote
 
@@ -73,14 +74,7 @@ def _branch_ok(branch):
 
 
 def _origin(repo,deadline):
-    raw=gl._git(repo,deadline,'config','--local','--no-includes','--get-all','remote.origin.url')
-    url=gl._ORIGIN.fullmatch(raw.decode().strip())
-    if not url:
-        return None
-    path=url[3].removesuffix('.git')
-    if path.split('/')[-1]!=repo.name or any(part in ('.','..') for part in path.split('/')):
-        return None
-    return ((url[1] or url[2]).lower(),path)
+    return gl._origin(repo,deadline)
 
 
 def _safe_repo(repo):
@@ -117,29 +111,41 @@ def _proof(repo,sha,plan,item,deadline):
 def local_links(item, scope, period, repos, deadline):
     """Title -> plan, slug -> branch, specific changed path -> repo. No ID required."""
     indexed={}
-    for repo in repos:
+    for repo in sorted(repos):
         indexed.setdefault(repo.parent,[]).append(repo)
     result={}
     heads={}
     for workspace in sorted(repos):
+        if time.monotonic()>=deadline or len(result)>=6:
+            break
         if workspace not in indexed or not (workspace/'repos.yaml').is_file():
             continue
         try:
             declared=delivery._declared(workspace)
             for slug,filename,plan in _plans(workspace,item,scope):
+                if time.monotonic()>=deadline or len(result)>=6:
+                    break
                 for repo in indexed[workspace]:
+                    if time.monotonic()>=deadline or len(result)>=6:
+                        break
                     if repo.name not in declared or repo.name+'/' not in plan or not _safe_repo(repo):
                         continue
-                    if time.monotonic()>deadline or len(result)>=6:
+                    try:
+                        refs=list(_heads(repo,deadline))
+                    except _ERRORS:
                         continue
-                    refs=list(_heads(repo,deadline))
                     for branch,sha,at in refs:
                         heads.setdefault((repo,branch),set()).add(sha)
                         name=branch.split('/')[-1]
                         if name!=slug or set(gl._TICKET.findall(branch))-{item['id']} or not _window(at,period,item.get('plan')):
                             continue
                         key=(repo,branch,sha)
-                        if key in result or not _proof(repo,sha,plan,item,deadline):
+                        if key in result or len(result)>=6 or time.monotonic()>=deadline:
+                            continue
+                        try:
+                            if not _proof(repo,sha,plan,item,deadline):
+                                continue
+                        except _ERRORS:
                             continue
                         result[key]=dict(repo=repo,branch=branch,sha=sha,at=at,via=filename,
                                          proof='方案标题唯一，分支与方案同名，变更路径一致')
@@ -183,7 +189,8 @@ def direct_links(item,period,repos,deadline):
 
 
 def _mr(row, project, branch, sha, item, scope):
-    if (not isinstance(row,dict) or row.get('source_project_id')!=project or row.get('target_project_id')!=project or
+    if (not isinstance(row,dict) or any(type(row.get(k)) is not int or row[k]!=project
+                                        for k in ('source_project_id','target_project_id')) or
         row.get('source_branch')!=branch or row.get('sha')!=sha or not gl._SHA.fullmatch(sha)
         or not _branch_ok(row.get('target_branch') or '') or type(row.get('iid')) is not int or row['iid']<1
         or row.get('state') not in ('merged','opened','closed','locked')):
@@ -197,7 +204,7 @@ def _mr(row, project, branch, sha, item, scope):
         return None
     versions=[sha]
     for k in ('merge_commit_sha','squash_commit_sha'):
-        if gl._SHA.fullmatch(row.get(k) or ''):
+        if row['state']=='merged' and gl._SHA.fullmatch(row.get(k) or ''):
             versions.append(row[k])
     return dict(iid=row['iid'],state=row['state'],target=row['target_branch'],at=at,versions=versions)
 
@@ -207,11 +214,12 @@ def enrich(links,item,scope,deadline,pinned=None):
     for link in links:
         try:
             origin=_origin(link['repo'],deadline)
-            if not origin or origin[0] not in hosts:
+            if not origin or origin[0] not in hosts or (pinned and pinned!=origin[0]):
                 continue
             host,path=origin
             project=gl._get(host,'projects/'+quote(path,safe=''),deadline,limit=6)
-            if not isinstance(project,dict) or project.get('path_with_namespace')!=path or type(project.get('id')) is not int:
+            if (not isinstance(project,dict) or project.get('path_with_namespace')!=path
+                    or type(project.get('id')) is not int or project['id']<=0):
                 continue
             pid=project['id']
             uri=f'projects/{pid}/merge_requests?scope=all&state=all&source_branch='+quote(link['branch'],safe='')+'&per_page=25'
@@ -221,6 +229,7 @@ def enrich(links,item,scope,deadline,pinned=None):
             found=[m for row in rows if (m:=_mr(row,pid,link['branch'],link['sha'],item,scope))]
             if len(found)==1:
                 link['mr']=found[0]
+                link['project']=(host,path,pid)
         except _ERRORS:
             continue
 
@@ -244,7 +253,7 @@ def mr_links(item,scope,period,repos,deadline,pinned=None):
     if not item.get('mine'):
         return []
     hosts=gl._hosts(deadline,limit=6,pinned=pinned)
-    if len(hosts)!=1:
+    if len(hosts)!=1 or (pinned and pinned not in hosts):
         return []
     host=next(iter(hosts))
     start=dt.date.fromisoformat(period[0])-dt.timedelta(days=21)
@@ -259,6 +268,8 @@ def mr_links(item,scope,period,repos,deadline,pinned=None):
     for row in rows[:60]:
         if time.monotonic()>deadline or len(links)>=3:
             break
+        if not isinstance(row,dict):
+            continue
         try:
             title=row.get('title') or ''
             desc=row.get('description') or ''
@@ -274,7 +285,8 @@ def mr_links(item,scope,period,repos,deadline,pinned=None):
                 continue
             branch=row['source_branch']
             sha=row['sha']
-            if not branch or not sha or not _branch_ok(branch) or not gl._SHA.fullmatch(sha):
+            if (not branch or not sha or not _branch_ok(branch) or not gl._SHA.fullmatch(sha)
+                    or set(gl._TICKET.findall(branch))-{item['id']}):
                 continue
             mr=_mr(row,pid,branch,sha,item,scope)
             if not mr:
@@ -282,7 +294,7 @@ def mr_links(item,scope,period,repos,deadline,pinned=None):
             seen.add(pid)
             info=gl._get(host,f'projects/{pid}',deadline)
             path=info['path_with_namespace']
-            if info.get('id')!=pid:
+            if type(info.get('id')) is not int or info['id']!=pid or not isinstance(path,str):
                 continue
             exact=[r for r in repos if r.name==path.split('/')[-1] and _safe_repo(r)
                    and _origin(r,deadline)==(host,path)]
@@ -295,7 +307,7 @@ def mr_links(item,scope,period,repos,deadline,pinned=None):
                                 '--no-patch','--format=%s',sha,'--').decode(errors='replace')
                 if not _same_topic(subject,item,scope) or _compact(subject)==_compact(title):
                     continue
-            links.append(dict(repo=repo,branch=branch,sha=sha,at=row['created_at'],mr=mr,
+            links.append(dict(repo=repo,branch=branch,sha=sha,at=row['created_at'],mr=mr,project=(host,path,pid),
                               via='GitLab MR',proof='唯一文档链接与仓库一致' if has_doc else '标题与本机提交交叉匹配'))
         except _ERRORS:
             continue
@@ -304,17 +316,30 @@ def mr_links(item,scope,period,repos,deadline,pinned=None):
 
 def discover(item,snapshot,roots,pinned=None,repos=None):
     scope,period=snapshot['items'],snapshot['period']
-    deadline=time.monotonic()+17
+    start=time.monotonic()
+    deadline=start+17
     if repos is None:
         repos=delivery._discover(roots)[0]
-    links=local_links(item,scope,period,repos,deadline)
-    if not links:
-        links=direct_links(item,period,repos,min(deadline,time.monotonic()+3))
+    # Reserve time for enrichment even if a discovery path uses its entire budget.
+    unique={}
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        sources=[pool.submit(local_links,item,scope,period,repos,start+10),
+                 pool.submit(direct_links,item,period,repos,start+3)]
+        if item.get('mine'):
+            sources.append(pool.submit(mr_links,item,scope,period,repos,start+10,pinned))
+        for source in sources:
+            try:
+                for link in source.result():
+                    key=link['repo'],link['branch'],link['sha']
+                    if key not in unique or link.get('mr'):
+                        unique[key]=link
+            except _ERRORS:
+                continue
+    links=list(unique.values())
+    pending=[link for link in links if 'mr' not in link]
     try:
-        if links:
-            enrich(links,item,scope,deadline,pinned)
-        elif item.get('mine'):
-            links=mr_links(item,scope,period,repos,deadline,pinned)
+        if pending and time.monotonic()<deadline:
+            enrich(pending,item,scope,deadline,pinned)
     except _ERRORS:
         pass
     return links

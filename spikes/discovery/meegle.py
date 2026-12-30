@@ -2,10 +2,48 @@
 No input links, caches, account names or raw CLI output. Python 3.9+.
 """
 import concurrent.futures
+from contextlib import contextmanager
+from dataclasses import dataclass
 import datetime
 import json
 import re
 import subprocess
+import threading
+import time
+
+
+READ_ERRORS = (RuntimeError, LookupError, StopIteration, ValueError, TypeError,
+               AttributeError, OverflowError, OSError, subprocess.TimeoutExpired)
+_gate = threading.Lock()
+_next_call = 0
+_deadline = float("inf")
+
+
+@contextmanager
+def budget(seconds):
+    # One sync per CLI process. All workers and retries share the same clock.
+    global _deadline
+    previous = _deadline
+    _deadline = time.monotonic() + seconds
+    try:
+        yield
+    finally:
+        _deadline = previous
+
+
+def _run(args):
+    global _next_call
+    with _gate:
+        delay = _next_call - time.monotonic()
+        if _next_call >= _deadline:
+            raise TimeoutError()
+        if delay > 0:
+            time.sleep(delay)
+        now = time.monotonic()
+        if now >= _deadline:
+            raise TimeoutError()
+        _next_call = now + .34
+    return subprocess.run(args, capture_output=True, timeout=min(12, _deadline - now))
 
 
 def call(resource, operation, **kwargs):
@@ -13,9 +51,9 @@ def call(resource, operation, **kwargs):
     for key, value in kwargs.items():
         arg = json.dumps(value) if isinstance(value, list) else str(value)
         args += ["--" + key.replace("_", "-"), arg]
-    proc = subprocess.run(args, capture_output=True, timeout=60)
+    proc = _run(args)
     if proc.returncode and b"SERVER_CALL_FAILED" in proc.stdout + proc.stderr:
-        proc = subprocess.run(args, capture_output=True, timeout=60)
+        proc = _run(args)
     if proc.returncode:
         raise RuntimeError(f"{resource} {operation} failed")
     return json.loads(proc.stdout)
@@ -63,6 +101,8 @@ def period_key(space):
         keys.extend(x["field_key"] for x in page["list"] if x["field_name"] == "迭代周期")
         if not page["pagination"]["has_more"]:
             break
+    else:
+        raise ValueError("incomplete sprint metadata")
     if len(keys) != 1:
         raise ValueError("ambiguous period")
     return keys[0]
@@ -77,7 +117,59 @@ def cycle(pair, keys):
     period = next(x["value"] for x in data.get("work_item_fields") or [] if x["name"] == "迭代周期")
     dates = tuple(datetime.datetime.fromisoformat(period[k]["iso_time"]).date()
                   for k in ["start_time", "end_time"])
-    return dates, pair
+    if dates[0] > dates[1] or not isinstance(attr["work_item_name"], str):
+        raise ValueError("invalid sprint")
+    return dates, attr["work_item_name"]
+
+
+def available(pool, fn, keys):
+    """Keep input order and isolate failed reads. Missing keys count as failures."""
+    pending = {key: pool.submit(fn, key) for key in keys}
+    result = {}
+    for key, job in pending.items():
+        try:
+            result[key] = job.result()
+        except READ_ERRORS:
+            continue
+    return result
+
+
+@dataclass
+class Target:
+    period: tuple
+    name: str
+    seeds: set
+    scope: set
+    mine: set
+
+
+def discover(pool, pairs, today):
+    links = available(pool, candidates, pairs)
+    seeds = {}
+    for group in links.values():
+        for space, sid, item in group:
+            seeds.setdefault((space, sid), set()).add(item)
+    keys = available(pool, period_key, sorted({s for s, _ in seeds}))
+    cycles = available(pool, lambda p: cycle(p, keys), [p for p in sorted(seeds) if p[0] in keys])
+    # Before a sprint ID is known, one unreadable todo is one discovery gap.
+    missing = len(pairs) - len(links) + len(seeds) - len(cycles)
+    selected = [p for p, ((start, end), _) in cycles.items() if start <= today <= end]
+    # Only fall back to past work when we know there are no active sprints.
+    if not selected and not missing:
+        latest = max((end for (_, end), _ in cycles.values() if end < today), default=None)
+        selected = [p for p, ((_, end), _) in cycles.items() if end == latest]
+
+    def verify(pair):
+        scope = members(*pair, False)
+        mine = members(*pair, True)
+        todo = seeds[pair]
+        if not todo <= scope or not mine <= scope or not mine & todo:
+            raise ValueError("inconsistent participation")
+        period, name = cycles[pair]
+        return Target(period, name, todo, scope, mine)
+
+    targets = available(pool, verify, selected)
+    return targets, missing + len(selected) - len(targets)
 
 
 def members(space, sid, mine):
@@ -112,28 +204,17 @@ def main():
     pairs, count = my_stories()
     today = datetime.date.today()
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
-        links = [link for group in pool.map(candidates, pairs) for link in group]
-        keys = {s: period_key(s) for s in {x[0] for x in links}}
-        cycles = sorted(pool.map(lambda pair: cycle(pair, keys), sorted({x[:2] for x in links})))
-    current = [pair for (start, end), pair in cycles if start <= today <= end]
-    past = [(end, pair) for (_, end), pair in cycles if end < today]
-    targets = current or [p for end, p in past if end == max(x[0] for x in past)]
-    print(f"待办 {count} 行，去重需求 {len(pairs)}，关联迭代 {len(cycles)}。")
-    if len(targets) != 1:
-        print("无唯一候选，保留歧义。")
-        return
-    space, sid = targets[0]
-    scope = members(space, sid, False)
-    mine = members(space, sid, True)
-    seeds = {i for s, c, i in links if (s, c) == (space, sid)}
-    if not seeds <= scope or not mine <= scope or not mine & seeds:
-        raise ValueError("inconsistent participation")
-    print("周期内候选" if current else "周期已结束，仍有个人在办需求")
-    print(f"可见需求 {len(scope)}，参与人命中 {len(mine)}，待办交集 {len(seeds & mine)}。")
+        targets, missing = discover(pool, pairs, today)
+    print(f"待办 {count} 行，去重需求 {len(pairs)}，可读候选 {len(targets)}，未能核实 {missing}。")
+    for target in targets.values():
+        print("周期内候选" if today <= target.period[1] else "周期已结束，仍有个人在办需求")
+        print(f"可见需求 {len(target.scope)}，参与人命中 {len(target.mine)}，待办交集 {len(target.seeds & target.mine)}。")
+    if missing and not targets:
+        raise ValueError("no verified scope")
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (RuntimeError, KeyError, StopIteration, ValueError, TypeError, OSError, subprocess.TimeoutExpired) as exc:
+    except READ_ERRORS as exc:
         raise SystemExit(f"无法确认完整结果，请核查登录、字段及分页。{type(exc).__name__}")
